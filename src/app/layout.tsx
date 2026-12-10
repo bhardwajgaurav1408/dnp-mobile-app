@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import { Rethink_Sans, Noto_Sans_Devanagari } from "next/font/google";
 import "./globals.css";
 
@@ -48,6 +49,8 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const oneSignalAppId = process.env.NEXT_PUBLIC_ONESIGNAL_APP_ID || "";
+
   return (
     <html
       lang="en"
@@ -55,6 +58,26 @@ export default function RootLayout({
     >
       <body className="antialiased bg-[#F4F5F7] text-[#141414]">
         {children}
+        {oneSignalAppId && (
+          <>
+            <Script
+              src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js"
+              strategy="afterInteractive"
+            />
+            <Script id="onesignal-init" strategy="afterInteractive">
+              {`
+                window.OneSignalDeferred = window.OneSignalDeferred || [];
+                OneSignalDeferred.push(async function(OneSignal) {
+                  await OneSignal.init({
+                    appId: ${JSON.stringify(oneSignalAppId)},
+                    notifyButton: { enable: false },
+                    allowLocalhostAsSecureOrigin: true,
+                  });
+                });
+              `}
+            </Script>
+          </>
+        )}
       </body>
     </html>
   );

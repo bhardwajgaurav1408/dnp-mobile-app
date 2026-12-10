@@ -104,6 +104,8 @@ export function DnpAppShell({
   const [editingProfile, setEditingProfile] = useState<boolean>(false);
   const [draftName, setDraftName] = useState<string>("");
   const [draftCity, setDraftCity] = useState<string>("New Delhi");
+  const [pushStatus, setPushStatus] = useState<"default" | "granted" | "denied" | "unsupported">("default");
+  const [pushBusy, setPushBusy] = useState(false);
 
   // PWA Install state
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -177,6 +179,11 @@ export function DnpAppShell({
     const onOffline = () => setIsOffline(true);
 
     setIsOffline(!navigator.onLine);
+    if (typeof window !== "undefined" && "Notification" in window) {
+      setPushStatus(Notification.permission as "default" | "granted" | "denied");
+    } else {
+      setPushStatus("unsupported");
+    }
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onInstalled);
     window.addEventListener("online", onOnline);
@@ -1060,6 +1067,67 @@ export function DnpAppShell({
                   className="bg-[#E21B22] text-white text-[12px] font-extrabold px-3.5 py-2 rounded-full shrink-0 cursor-pointer"
                 >
                   Install
+                </button>
+              </div>
+
+              {/* Free Push Notifications Card (OneSignal Web Push) */}
+              <div className="rounded-2xl bg-white border border-[#ECECEC] p-4 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-extrabold uppercase text-[#E21B22]">
+                    BREAKING &amp; EDITION ALERTS
+                  </div>
+                  <div className="text-[13.5px] font-extrabold text-[#141414] mt-0.5">
+                    {pushStatus === "granted"
+                      ? "Phone Alerts Active"
+                      : pushStatus === "denied"
+                        ? "Alerts Blocked in Browser"
+                        : "Get Morning & Evening 4-Pointer Alerts"}
+                  </div>
+                  <p className="text-[11px] text-[#666666] mt-0.5 leading-snug">
+                    {pushStatus === "unsupported"
+                      ? "On iPhone, tap Add to Home Screen first to enable push alerts."
+                      : "Anonymous device token only — zero email or phone number needed."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={pushBusy || pushStatus === "granted" || pushStatus === "unsupported"}
+                  onClick={async () => {
+                    setPushBusy(true);
+                    try {
+                      const w = window as unknown as {
+                        OneSignalDeferred?: Array<(os: { Notifications?: { requestPermission?: () => Promise<void> }; Slidedown?: { promptPush?: () => Promise<void> } }) => void>;
+                      };
+                      if (Array.isArray(w.OneSignalDeferred)) {
+                        w.OneSignalDeferred.push(async (OneSignal) => {
+                          if (OneSignal?.Notifications?.requestPermission) {
+                            await OneSignal.Notifications.requestPermission();
+                          } else if (OneSignal?.Slidedown?.promptPush) {
+                            await OneSignal.Slidedown.promptPush();
+                          }
+                          if ("Notification" in window) {
+                            setPushStatus(Notification.permission as "default" | "granted" | "denied");
+                          }
+                        });
+                      } else if ("Notification" in window) {
+                        const perm = await Notification.requestPermission();
+                        setPushStatus(perm as "default" | "granted" | "denied");
+                      }
+                    } catch {
+                      // Ignore prompt errors
+                    } finally {
+                      setPushBusy(false);
+                    }
+                  }}
+                  className={`text-[12px] font-extrabold px-3.5 py-2 rounded-full shrink-0 cursor-pointer ${
+                    pushStatus === "granted"
+                      ? "bg-[#DCFCE7] text-[#15803D]"
+                      : pushStatus === "unsupported"
+                        ? "bg-[#F4F5F7] text-[#71717A]"
+                        : "bg-[#141414] text-white"
+                  }`}
+                >
+                  {pushStatus === "granted" ? "Enabled" : pushBusy ? "..." : "Enable"}
                 </button>
               </div>
 
