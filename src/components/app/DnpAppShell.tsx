@@ -1,0 +1,1287 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowUpRight,
+  Bookmark,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  Flame,
+  Headphones,
+  Layers,
+  Newspaper,
+  Pause,
+  Play,
+  PlayCircle,
+  Share2,
+  SkipForward,
+  Smartphone,
+  Sparkles,
+  Trophy,
+  WifiOff,
+  X,
+} from "lucide-react";
+import { ALL_CATEGORIES, Category, DecodedStory, Edition } from "@/lib/types";
+import { MarketFeed } from "@/lib/markets";
+import { CityWeather } from "@/lib/weather";
+import { MarketTicker } from "@/components/MarketTicker";
+import { FeaturedVideo } from "@/components/NewsroomClient";
+import { buildDailyQuiz } from "./quizGenerator";
+import { generateWhatsAppShareCard } from "./shareCardCanvas";
+
+type AppTab = "swipe" | "feed" | "watch" | "quiz" | "saved";
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+interface DnpAppShellProps {
+  initialEditions: Edition[];
+  initialMarketFeed: MarketFeed;
+  initialWeather: CityWeather[];
+  featuredVideo?: FeaturedVideo | null;
+  istDateKey: string;
+  istDateLabel: string;
+}
+
+const YOUTUBE_VIDEOS = [
+  {
+    id: "Xsdj91yEbrw",
+    type: "explainer" as const,
+    title: "PM Modi's 8-Day Tour: Why Czechia, Canada, US & Belgium Matter Now",
+    duration: "2:06",
+    tag: "GLOBAL MISSION · 4-POINTER DECODE",
+  },
+  {
+    id: "MCZd3ugb4R4",
+    type: "explainer" as const,
+    title: "RBI's Digital Payment Shield: Cyber Fraud, UPI & Cross-Border Rails",
+    duration: "2:16",
+    tag: "ECONOMY & UPI · 4-POINTER DECODE",
+  },
+  {
+    id: "jYUdtVXrqkc",
+    type: "short" as const,
+    title: "PM Modi's 8-Day Tour: 4 Nations, 3 Big Deals for India! #Shorts",
+    duration: "0:50",
+    tag: "60s SHORT",
+  },
+];
+
+function timeAgo(iso: string): string {
+  const diff = Date.now() - Date.parse(iso);
+  if (Number.isNaN(diff) || diff < 0) return "Just now";
+  const m = Math.floor(diff / 60_000);
+  if (m < 60) return `${Math.max(1, m)}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
+
+export function DnpAppShell({
+  initialEditions,
+  initialMarketFeed,
+  initialWeather,
+  istDateKey,
+  istDateLabel,
+}: DnpAppShellProps) {
+  const [activeTab, setActiveTab] = useState<AppTab>("swipe");
+  const [swipeIndex, setSwipeIndex] = useState(0);
+  const swipeContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Persistent user state (Saved, My Beats, Daily Streak, Read Counter, Quiz, Local Profile)
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [myBeats, setMyBeats] = useState<Category[]>([]);
+  const [streakDays, setStreakDays] = useState<number>(1);
+  const [readIds, setReadIds] = useState<string[]>([]);
+  const [isOffline, setIsOffline] = useState(false);
+  const [readerName, setReaderName] = useState<string>("");
+  const [readerCity, setReaderCity] = useState<string>("New Delhi");
+  const [editingProfile, setEditingProfile] = useState<boolean>(false);
+  const [draftName, setDraftName] = useState<string>("");
+  const [draftCity, setDraftCity] = useState<string>("New Delhi");
+
+  // PWA Install state
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [showInstallModal, setShowInstallModal] = useState(false);
+  const [installedBadge, setInstalledBadge] = useState(false);
+
+  // Quiz state
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
+
+  // WhatsApp Share Card modal state
+  const [shareModal, setShareModal] = useState<{
+    story: DecodedStory;
+    dataUrl: string;
+    blob: Blob;
+  } | null>(null);
+  const [shareBusy, setShareBusy] = useState(false);
+
+  // Chai & Commute Audio Brief state (100% free Web Speech API)
+  const [audioActive, setAudioActive] = useState(false);
+  const [audioPlaying, setAudioPlaying] = useState(false);
+  const [audioIdx, setAudioIdx] = useState(0);
+  const [audioRate, setAudioRate] = useState<1 | 1.25>(1);
+  const audioIdxRef = useRef(0);
+  const audioRateRef = useRef<1 | 1.25>(1);
+
+  // Deduplicate stories across the last 48 hours
+  const allStories = useMemo(() => {
+    const seen = new Set<string>();
+    const list: DecodedStory[] = [];
+    for (const ed of initialEditions) {
+      for (const st of ed.stories) {
+        const key = st.headline.toLowerCase().trim();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        list.push(st);
+      }
+    }
+    return list;
+  }, [initialEditions]);
+
+  const swipeStories = useMemo(() => allStories.slice(0, 20), [allStories]);
+  const audioQueue = useMemo(() => allStories.slice(0, 5), [allStories]);
+  const dailyQuiz = useMemo(() => buildDailyQuiz(allStories, istDateKey), [allStories, istDateKey]);
+
+  const feedStories = useMemo(() => {
+    if (myBeats.length === 0) return allStories;
+    return allStories.filter((s) => myBeats.includes(s.category));
+  }, [allStories, myBeats]);
+
+  const savedStories = useMemo(
+    () => allStories.filter((s) => savedIds.includes(s.id)),
+    [allStories, savedIds]
+  );
+
+  // Register Service Worker, Offline listeners, PWA install prompt, and localStorage state
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setInstalledBadge(true);
+      setDeferredPrompt(null);
+      setShowInstallModal(false);
+    };
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+
+    setIsOffline(!navigator.onLine);
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+
+    try {
+      const saved = JSON.parse(localStorage.getItem("dnp_saved_ids") || "[]");
+      if (Array.isArray(saved)) setSavedIds(saved);
+
+      const beats = JSON.parse(localStorage.getItem("dnp_my_beats") || "[]");
+      if (Array.isArray(beats)) setMyBeats(beats);
+
+      const readToday = JSON.parse(localStorage.getItem(`dnp_read_${istDateKey}`) || "[]");
+      if (Array.isArray(readToday)) setReadIds(readToday);
+
+      const savedQuiz = JSON.parse(localStorage.getItem(`dnp_quiz_${istDateKey}`) || "{}");
+      if (savedQuiz && typeof savedQuiz === "object") setQuizAnswers(savedQuiz);
+
+      const savedProfile = JSON.parse(localStorage.getItem("dnp_local_profile") || "null");
+      if (savedProfile && typeof savedProfile === "object") {
+        if (typeof savedProfile.name === "string") {
+          setReaderName(savedProfile.name);
+          setDraftName(savedProfile.name);
+        }
+        if (typeof savedProfile.city === "string") {
+          setReaderCity(savedProfile.city);
+          setDraftCity(savedProfile.city);
+        }
+      }
+
+      // Daily Streak calculation
+      const lastVisit = localStorage.getItem("dnp_last_visit");
+      const prevStreak = Number(localStorage.getItem("dnp_streak") || "0");
+      if (lastVisit === istDateKey) {
+        setStreakDays(Math.max(1, prevStreak));
+      } else {
+        const nextStreak = prevStreak > 0 ? prevStreak + 1 : 1;
+        localStorage.setItem("dnp_last_visit", istDateKey);
+        localStorage.setItem("dnp_streak", String(nextStreak));
+        setStreakDays(nextStreak);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onInstalled);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, [istDateKey]);
+
+  // Track viewed cards for daily reading count
+  useEffect(() => {
+    const current = swipeStories[swipeIndex];
+    if (!current) return;
+    setReadIds((prev) => {
+      if (prev.includes(current.id)) return prev;
+      const next = [...prev, current.id];
+      try {
+        localStorage.setItem(`dnp_read_${istDateKey}`, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, [swipeIndex, swipeStories, istDateKey]);
+
+  const toggleSave = (id: string) => {
+    setSavedIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [id, ...prev];
+      try {
+        localStorage.setItem("dnp_saved_ids", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const toggleBeat = (cat: Category) => {
+    setMyBeats((prev) => {
+      const next = prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat];
+      try {
+        localStorage.setItem("dnp_my_beats", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const handleInstallClick = async () => {
+    if (deferredPrompt) {
+      await deferredPrompt.prompt();
+      const choice = await deferredPrompt.userChoice;
+      if (choice.outcome === "accepted") {
+        setInstalledBadge(true);
+        setDeferredPrompt(null);
+      }
+    } else {
+      setShowInstallModal(true);
+    }
+  };
+
+  // Chai & Commute Audio Brief controls (Web Speech API — ₹0)
+  const speakIndex = (idx: number, rateVal: 1 | 1.25 = audioRateRef.current) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const st = audioQueue[idx];
+    if (!st) {
+      setAudioPlaying(false);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    audioIdxRef.current = idx;
+    setAudioIdx(idx);
+    setAudioActive(true);
+    setAudioPlaying(true);
+
+    const script = `Brief ${idx + 1}. ${st.headline}. The Signal: ${st.signal}. India Lens: ${st.whyItMatters}`;
+    const utter = new SpeechSynthesisUtterance(script);
+    utter.lang = "en-IN";
+    utter.rate = rateVal;
+    const voices = window.speechSynthesis.getVoices();
+    const indianVoice = voices.find((v) => v.lang.toLowerCase().includes("en-in"));
+    if (indianVoice) utter.voice = indianVoice;
+    utter.onend = () => {
+      const nextIdx = audioIdxRef.current + 1;
+      if (nextIdx < audioQueue.length) {
+        speakIndex(nextIdx, audioRateRef.current);
+      } else {
+        setAudioPlaying(false);
+      }
+    };
+    window.speechSynthesis.speak(utter);
+  };
+
+  const toggleAudioPlay = () => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (!audioActive) {
+      speakIndex(0);
+      return;
+    }
+    if (audioPlaying) {
+      window.speechSynthesis.cancel();
+      setAudioPlaying(false);
+    } else {
+      speakIndex(audioIdx);
+    }
+  };
+
+  const cycleAudioRate = () => {
+    const nextRate: 1 | 1.25 = audioRate === 1 ? 1.25 : 1;
+    setAudioRate(nextRate);
+    audioRateRef.current = nextRate;
+    if (audioPlaying) speakIndex(audioIdx, nextRate);
+  };
+
+  const closeAudio = () => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setAudioPlaying(false);
+    setAudioActive(false);
+  };
+
+  // WhatsApp Share Card trigger
+  const handleOpenShareCard = async (story: DecodedStory) => {
+    setShareBusy(true);
+    try {
+      const { dataUrl, blob } = await generateWhatsAppShareCard(story);
+      setShareModal({ story, dataUrl, blob });
+    } catch {
+      // Fallback WhatsApp text share
+      const msg = encodeURIComponent(
+        `${story.headline}\n\n01 / Signal: ${story.signal}\n\nRead in 45s on Daily News Pointers: https://www.dailynewspointers.in/app`
+      );
+      window.open(`https://wa.me/?text=${msg}`, "_blank", "noopener,noreferrer");
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const handleNativeShareCard = async () => {
+    if (!shareModal) return;
+    const file = new File([shareModal.blob], "daily-news-pointers-brief.png", {
+      type: "image/png",
+    });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          title: shareModal.story.headline,
+          text: `${shareModal.story.headline} — Read verified 45-second explainers at dailynewspointers.in`,
+          files: [file],
+        });
+        return;
+      } catch {
+        // User cancelled or unsupported
+      }
+    }
+    const a = document.createElement("a");
+    a.href = shareModal.dataUrl;
+    a.download = `DNP-${shareModal.story.id}.png`;
+    a.click();
+  };
+
+  const handleSwipeScroll = () => {
+    const el = swipeContainerRef.current;
+    if (!el || el.clientHeight === 0) return;
+    const idx = Math.round(el.scrollTop / el.clientHeight);
+    if (idx !== swipeIndex && idx >= 0 && idx < swipeStories.length) {
+      setSwipeIndex(idx);
+    }
+  };
+
+  const jumpSwipe = (delta: number) => {
+    const el = swipeContainerRef.current;
+    if (!el) return;
+    const next = Math.max(0, Math.min(swipeStories.length - 1, swipeIndex + delta));
+    setSwipeIndex(next);
+    el.scrollTo({ top: next * el.clientHeight, behavior: "smooth" });
+  };
+
+  const handleAnswerQuiz = (qId: string, optionIdx: number) => {
+    if (quizAnswers[qId] !== undefined) return;
+    const next = { ...quizAnswers, [qId]: optionIdx };
+    setQuizAnswers(next);
+    try {
+      localStorage.setItem(`dnp_quiz_${istDateKey}`, JSON.stringify(next));
+    } catch {}
+  };
+
+  const quizScore = dailyQuiz.reduce(
+    (acc, q) => acc + (quizAnswers[q.id] === q.correctIndex ? 1 : 0),
+    0
+  );
+  const quizCompleted = dailyQuiz.length > 0 && Object.keys(quizAnswers).length >= dailyQuiz.length;
+
+  return (
+    <div className="min-h-dvh bg-[#F3F4F6] flex justify-center font-sans">
+      {/* Sleek Mobile App Container (full-width on phones, centered app frame on desktop) */}
+      <div className="w-full max-w-[460px] h-dvh bg-white flex flex-col relative shadow-2xl overflow-hidden border-x border-[#E5E7EB]">
+        {/* 1. COMPACT APP HEADER */}
+        <header className="shrink-0 bg-[#0B0F1A] text-white px-4 py-2.5 flex items-center justify-between gap-2 z-30 border-b-2 border-[#E21B22]">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#E21B22] animate-pulse shrink-0" />
+            <div className="leading-none">
+              <div className="text-[16px] font-extrabold tracking-tight flex items-center gap-1.5">
+                <span>
+                  DNP<span className="text-[#E21B22]">.</span>
+                </span>
+                <span className="text-[12px] font-bold text-[#FF6B70] font-hindi">
+                  डेली न्यूज़ पॉइंटर्स
+                </span>
+              </div>
+              <div className="text-[10px] text-[#94A3B8] font-semibold mt-0.5">
+                THE 4-POINTER APP · {istDateLabel}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Daily Streak Flame Pill */}
+            <button
+              type="button"
+              onClick={() => setActiveTab("quiz")}
+              title="Daily Reading Streak"
+              className="inline-flex items-center gap-1 bg-[#1E293B] border border-[#334155] text-[#FFD600] px-2 py-1 rounded-full text-[11px] font-extrabold cursor-pointer"
+            >
+              <Flame className="w-3.5 h-3.5 fill-[#FF6B00] text-[#FF6B00]" />
+              {streakDays}d
+            </button>
+
+            {/* Chai & Commute Audio Brief Trigger */}
+            <button
+              type="button"
+              onClick={toggleAudioPlay}
+              title="Listen to Today's Top 5 Briefs"
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold transition-colors cursor-pointer ${
+                audioPlaying
+                  ? "bg-[#E21B22] text-white"
+                  : "bg-[#1E293B] text-white hover:bg-[#334155]"
+              }`}
+            >
+              <Headphones className="w-3.5 h-3.5" />
+              {audioPlaying ? "On" : "Audio"}
+            </button>
+
+            {/* Install App CTA */}
+            {!installedBadge && (
+              <button
+                type="button"
+                onClick={handleInstallClick}
+                className="inline-flex items-center gap-1 bg-[#E21B22] hover:bg-[#C8161D] text-white px-2.5 py-1 rounded-full text-[11px] font-extrabold cursor-pointer"
+              >
+                <Download className="w-3 h-3" />
+                Install
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Offline Banner */}
+        {isOffline && (
+          <div className="bg-[#FEF3C7] text-[#92400E] px-3 py-1 text-[11px] font-bold flex items-center justify-center gap-1.5 shrink-0">
+            <WifiOff className="w-3.5 h-3.5" />
+            Offline Mode — Reading cached 48-hour 4-Pointer briefs
+          </div>
+        )}
+
+        {/* 2. MAIN APP VIEWPORT */}
+        <main className="flex-1 min-h-0 relative overflow-hidden">
+          {/* TAB 1: INSHORTS-STYLE 4-POINTER SWIPE DECK */}
+          {activeTab === "swipe" && (
+            <div className="h-full relative">
+              {/* Top Swipe Progress Bar */}
+              <div className="absolute top-0 left-0 right-0 h-1 bg-[#E5E7EB] z-20">
+                <div
+                  className="h-full bg-[#E21B22] transition-all duration-300"
+                  style={{
+                    width: `${((swipeIndex + 1) / Math.max(1, swipeStories.length)) * 100}%`,
+                  }}
+                />
+              </div>
+
+              <div
+                ref={swipeContainerRef}
+                onScroll={handleSwipeScroll}
+                className="h-full overflow-y-auto snap-y snap-mandatory scroll-smooth no-scrollbar"
+              >
+                {swipeStories.map((story, idx) => {
+                  const isSaved = savedIds.includes(story.id);
+                  return (
+                    <section
+                      key={story.id}
+                      className="h-full snap-start snap-always flex flex-col justify-between bg-white overflow-y-auto"
+                    >
+                      <div>
+                        {/* Clean 16:9 Top Image */}
+                        <div className="relative w-full aspect-[16/9] bg-[#111827] shrink-0 overflow-hidden">
+                          {story.media?.url && (
+                            <img
+                              src={story.media.url}
+                              alt={story.headline}
+                              className="w-full h-full object-cover object-top"
+                            />
+                          )}
+                          <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                            <span className="bg-[#E21B22] text-white text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full shadow">
+                              {story.category}
+                            </span>
+                            {story.region === "GLOBAL" && (
+                              <span className="bg-[#0B0F1A]/85 text-[#FFD600] text-[10px] font-extrabold uppercase px-2 py-1 rounded-full">
+                                GLOBAL
+                              </span>
+                            )}
+                          </div>
+                          <span className="absolute top-3 right-3 bg-[#0B0F1A]/80 text-white text-[10px] font-bold px-2.5 py-1 rounded-full">
+                            {idx + 1} / {swipeStories.length}
+                          </span>
+                        </div>
+
+                        {/* Crisp 4-Pointer Body */}
+                        <div className="px-4 pt-3.5 pb-2 space-y-2.5">
+                          <div className="flex items-center justify-between text-[11px] text-[#595959] font-semibold">
+                            <span>{story.readTimeSec}s 4-Pointer Read</span>
+                            <span suppressHydrationWarning>{timeAgo(story.publishedAt)}</span>
+                          </div>
+
+                          <h1 className="text-[20px] leading-[1.24] font-extrabold text-[#141414] tracking-[-0.015em]">
+                            {story.headline}
+                          </h1>
+
+                          {/* 01 / THE SIGNAL */}
+                          <div className="border-l-[3px] border-[#E21B22] bg-[#FAFAFA] rounded-r-lg px-3 py-2">
+                            <div className="text-[10px] font-extrabold tracking-wider uppercase text-[#E21B22] mb-0.5">
+                              01 / The Signal
+                            </div>
+                            <p className="text-[13.5px] leading-[1.45] font-semibold text-[#1A1A1A]">
+                              {story.signal}
+                            </p>
+                          </div>
+
+                          {/* 02 / THE DECODE (Crisp top 2 points for 45s mobile screen) */}
+                          <div className="space-y-1.5">
+                            <div className="text-[10px] font-extrabold tracking-wider uppercase text-[#595959]">
+                              02 / The Decode
+                            </div>
+                            {story.decodePoints.slice(0, 2).map((pt, i) => (
+                              <div key={i} className="flex items-start gap-2 text-[13px] leading-[1.45] text-[#333333]">
+                                <span className="text-[11px] font-extrabold text-[#E21B22] mt-0.5 shrink-0">
+                                  0{i + 1}
+                                </span>
+                                <span>{pt}</span>
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* 03 / INDIA LENS & 04 / WHAT NEXT */}
+                          <div className="grid grid-cols-2 gap-2 pt-0.5">
+                            <div className="bg-[#F6F6F6] rounded-lg p-2.5">
+                              <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-[#141414] mb-0.5">
+                                03 / India Lens
+                              </div>
+                              <p className="text-[12px] leading-[1.38] text-[#404040] line-clamp-3">
+                                {story.whyItMatters}
+                              </p>
+                            </div>
+                            <div className="bg-[#F6F6F6] rounded-lg p-2.5">
+                              <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-[#141414] mb-0.5">
+                                04 / What Next
+                              </div>
+                              <p className="text-[12px] leading-[1.38] text-[#404040] line-clamp-3">
+                                {story.whatNext}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Card Action Bar (WhatsApp Share Card, Audio, Bookmark, Swipe Arrows) */}
+                      <div className="px-4 py-2.5 border-t border-[#F0F0F0] bg-[#FAFAFA] flex items-center justify-between gap-2 shrink-0">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenShareCard(story)}
+                            disabled={shareBusy}
+                            className="inline-flex items-center gap-1.5 bg-[#16A34A] hover:bg-[#15803D] text-white text-[11.5px] font-extrabold px-3 py-1.5 rounded-full cursor-pointer shadow-sm"
+                          >
+                            <Share2 className="w-3.5 h-3.5" />
+                            WhatsApp Card
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleSave(story.id)}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-bold cursor-pointer ${
+                              isSaved
+                                ? "bg-[#141414] text-white"
+                                : "bg-white border border-[#E5E7EB] text-[#1A1A1A]"
+                            }`}
+                          >
+                            <Bookmark className="w-3.5 h-3.5" fill={isSaved ? "currentColor" : "none"} />
+                            {isSaved ? "Saved" : "Save"}
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => jumpSwipe(-1)}
+                            disabled={idx === 0}
+                            aria-label="Previous brief"
+                            className="p-1.5 rounded-full bg-white border border-[#E5E7EB] text-[#1A1A1A] disabled:opacity-30 cursor-pointer"
+                          >
+                            <ChevronUp className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => jumpSwipe(1)}
+                            disabled={idx === swipeStories.length - 1}
+                            aria-label="Next brief"
+                            className="p-1.5 rounded-full bg-[#E21B22] text-white disabled:opacity-30 cursor-pointer"
+                          >
+                            <ChevronDown className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </section>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: PERSONALIZED "MY BEATS" FEED + LIVE MARKETS */}
+          {activeTab === "feed" && (
+            <div className="h-full overflow-y-auto pb-20">
+              {/* Live Moving Market Ticker */}
+              <MarketTicker initialFeed={initialMarketFeed} />
+
+              {/* Compact Metro Weather Strip */}
+              <div className="px-4 py-2 bg-[#FAFAFA] border-b border-[#ECECEC] flex items-center justify-between text-[11px] font-bold text-[#333]">
+                {initialWeather.map((w) => (
+                  <span key={w.code}>
+                    {w.code} <span className="text-[#E21B22]">{w.tempC}°C</span>
+                  </span>
+                ))}
+              </div>
+
+              {/* My Beats Personalizer */}
+              <div className="p-4 border-b border-[#ECECEC] bg-white">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#E21B22] flex items-center gap-1">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Personalize My Beats
+                  </span>
+                  {myBeats.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMyBeats([]);
+                        try {
+                          localStorage.setItem("dnp_my_beats", "[]");
+                        } catch {}
+                      }}
+                      className="text-[11px] font-bold text-[#595959] underline cursor-pointer"
+                    >
+                      Show All
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {ALL_CATEGORIES.map((cat) => {
+                    const active = myBeats.includes(cat);
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => toggleBeat(cat)}
+                        className={`px-2.5 py-1 rounded-full text-[11.5px] font-bold transition-colors cursor-pointer ${
+                          active
+                            ? "bg-[#E21B22] text-white"
+                            : "bg-[#F3F4F6] text-[#1A1A1A] hover:bg-[#E5E7EB]"
+                        }`}
+                      >
+                        {active ? "✓ " : "+ "}
+                        {cat}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Story List */}
+              <div className="p-4 space-y-4">
+                {feedStories.map((story) => {
+                  const isSaved = savedIds.includes(story.id);
+                  return (
+                    <article
+                      key={story.id}
+                      className="rounded-2xl border border-[#ECECEC] bg-white overflow-hidden shadow-xs"
+                    >
+                      {story.media?.url && (
+                        <img
+                          src={story.media.url}
+                          alt={story.headline}
+                          loading="lazy"
+                          className="w-full aspect-video object-cover object-top"
+                        />
+                      )}
+                      <div className="p-3.5 space-y-2">
+                        <div className="flex items-center justify-between text-[11px] font-bold">
+                          <span className="text-[#E21B22] uppercase">{story.category}</span>
+                          <span suppressHydrationWarning className="text-[#595959]">
+                            {timeAgo(story.publishedAt)}
+                          </span>
+                        </div>
+                        <h3 className="text-[16px] font-extrabold leading-snug text-[#141414]">
+                          {story.headline}
+                        </h3>
+                        <p className="text-[13px] leading-relaxed text-[#404040]">{story.signal}</p>
+                        <div className="pt-1 flex items-center justify-between">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenShareCard(story)}
+                            className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[#16A34A] cursor-pointer"
+                          >
+                            <Share2 className="w-3.5 h-3.5" /> Share Card
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleSave(story.id)}
+                            className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[#141414] cursor-pointer"
+                          >
+                            <Bookmark className="w-3.5 h-3.5" fill={isSaved ? "currentColor" : "none"} />
+                            {isSaved ? "Saved" : "Save"}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: DEDICATED @DAILYNEWSPOINTERS VIDEO HUB */}
+          {activeTab === "watch" && (
+            <div className="h-full overflow-y-auto bg-[#0B0F1A] text-white p-4 pb-20 space-y-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-[11px] font-extrabold tracking-widest uppercase text-[#FF5C62]">
+                    @DAILYNEWSPOINTERS
+                  </div>
+                  <h2 className="text-[20px] font-extrabold">Watch &amp; Decode</h2>
+                </div>
+                <a
+                  href="https://www.youtube.com/@dailynewspointers?sub_confirmation=1"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-[#E21B22] hover:bg-[#C8161D] text-white text-[12px] font-extrabold px-3.5 py-1.5 rounded-full inline-flex items-center gap-1"
+                >
+                  Subscribe
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
+              </div>
+
+              {YOUTUBE_VIDEOS.map((vid) => (
+                <div
+                  key={vid.id}
+                  className="rounded-2xl bg-[#141A29] border border-[#242D40] overflow-hidden"
+                >
+                  <div className="px-3.5 py-2 flex items-center justify-between text-[10.5px] font-extrabold tracking-wider">
+                    <span className="text-[#FFD600]">{vid.tag}</span>
+                    <span className="text-[#94A3B8]">{vid.duration}</span>
+                  </div>
+                  <div className={`relative w-full bg-black ${vid.type === "short" ? "aspect-[9/14]" : "aspect-video"}`}>
+                    <iframe
+                      src={`https://www.youtube.com/embed/${vid.id}?rel=0&modestbranding=1`}
+                      title={vid.title}
+                      loading="lazy"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                      className="w-full h-full border-0"
+                    />
+                  </div>
+                  <div className="p-3.5">
+                    <h3 className="text-[15px] font-extrabold leading-snug text-white">
+                      {vid.title}
+                    </h3>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* TAB 4: DAILY 30-SECOND CURRENT AFFAIRS QUIZ + STREAK */}
+          {activeTab === "quiz" && (
+            <div className="h-full overflow-y-auto p-4 pb-20 bg-[#FAFAFA] space-y-4">
+              {/* Streak Banner */}
+              <div className="rounded-2xl bg-[#0B0F1A] text-white p-4 flex items-center justify-between border border-[#242D40]">
+                <div>
+                  <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#FFD600]">
+                    DAILY 30-SECOND CHALLENGE
+                  </div>
+                  <h2 className="text-[19px] font-extrabold mt-0.5">4-Pointer News Quiz</h2>
+                  <p className="text-[12px] text-[#94A3B8] mt-0.5">
+                    Test your recall from today&apos;s verified India &amp; global briefs
+                  </p>
+                </div>
+                <div className="text-center bg-[#1E293B] border border-[#FFD600]/40 rounded-xl px-3.5 py-2 shrink-0">
+                  <Flame className="w-5 h-5 fill-[#FF6B00] text-[#FF6B00] mx-auto" />
+                  <div className="text-[16px] font-extrabold text-[#FFD600] leading-tight">
+                    {streakDays} Day
+                  </div>
+                  <div className="text-[9.5px] text-[#94A3B8] font-bold uppercase">Streak</div>
+                </div>
+              </div>
+
+              {dailyQuiz.map((q, idx) => {
+                const chosen = quizAnswers[q.id];
+                const answered = chosen !== undefined;
+                return (
+                  <div
+                    key={q.id}
+                    className="rounded-2xl bg-white border border-[#ECECEC] p-4 space-y-3 shadow-xs"
+                  >
+                    <div className="flex items-center justify-between text-[11px] font-extrabold">
+                      <span className="text-[#E21B22]">QUESTION 0{idx + 1} / 0{dailyQuiz.length}</span>
+                      <span className="text-[#595959] uppercase">{q.category}</span>
+                    </div>
+                    <p className="text-[14.5px] font-bold text-[#141414] leading-snug">{q.prompt}</p>
+                    <div className="space-y-2">
+                      {q.options.map((opt, oIdx) => {
+                        let cls =
+                          "bg-[#F6F6F6] border-[#E5E7EB] text-[#1A1A1A] hover:border-[#141414]";
+                        if (answered) {
+                          if (oIdx === q.correctIndex) {
+                            cls = "bg-[#DCFCE7] border-[#16A34A] text-[#14532D]";
+                          } else if (oIdx === chosen) {
+                            cls = "bg-[#FEE2E2] border-[#DC2626] text-[#7F1D1D]";
+                          } else {
+                            cls = "bg-[#FAFAFA] border-[#F0F0F0] text-[#9CA3AF]";
+                          }
+                        }
+                        return (
+                          <button
+                            key={oIdx}
+                            type="button"
+                            disabled={answered}
+                            onClick={() => handleAnswerQuiz(q.id, oIdx)}
+                            className={`w-full text-left px-3 py-2.5 rounded-xl border text-[13px] font-semibold transition-all cursor-pointer ${cls}`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {answered && (
+                      <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 text-[12px] text-[#334155]">
+                        <span className="font-extrabold text-[#141414]">4-Pointer Fact: </span>
+                        {q.explanation}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {quizCompleted && (
+                <div className="rounded-2xl bg-[#E21B22] text-white p-4 text-center space-y-2.5 shadow-md">
+                  <Trophy className="w-8 h-8 text-[#FFD600] mx-auto" />
+                  <div className="text-[20px] font-extrabold">
+                    You scored {quizScore} / {dailyQuiz.length}!
+                  </div>
+                  <p className="text-[12.5px] text-white/90">
+                    {quizScore === dailyQuiz.length
+                      ? "Signal Master! You're sharper than 95% of readers today."
+                      : "Great daily habit! Come back tomorrow to grow your streak."}
+                  </p>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(
+                      `🔥 I scored ${quizScore}/${dailyQuiz.length} on today's Daily News Pointers 30-Second News Quiz (${streakDays}-day streak)! Try it free: https://www.dailynewspointers.in/app`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 bg-[#0B0F1A] text-[#FFD600] px-4 py-2 rounded-full text-[12.5px] font-extrabold"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    Share My Score on WhatsApp
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 5: SAVED OFFLINE LIBRARY & READER STATS */}
+          {activeTab === "saved" && (
+            <div className="h-full overflow-y-auto p-4 pb-20 space-y-4 bg-[#FAFAFA]">
+              {/* Local-Only Privacy-First Reader Profile */}
+              <div className="rounded-2xl bg-white border border-[#ECECEC] p-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-11 rounded-full bg-[#141414] text-white flex items-center justify-center text-[15px] font-extrabold shrink-0">
+                      {(readerName.trim()[0] || "R").toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-extrabold text-[#141414] truncate">
+                        {readerName.trim() || "DNP Reader"}
+                      </div>
+                      <div className="text-[11.5px] font-semibold text-[#595959] flex items-center gap-1.5">
+                        <span>{readerCity}</span>
+                        <span>·</span>
+                        <span className="text-[#16A34A] font-bold">On-Device Only</span>
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftName(readerName);
+                      setDraftCity(readerCity);
+                      setEditingProfile((v) => !v);
+                    }}
+                    className="text-[11.5px] font-extrabold text-[#141414] bg-[#F4F5F7] hover:bg-[#E5E7EB] px-3 py-1.5 rounded-full shrink-0 cursor-pointer"
+                  >
+                    {editingProfile ? "Cancel" : "Edit"}
+                  </button>
+                </div>
+
+                {editingProfile && (
+                  <div className="pt-2 border-t border-[#ECECEC] space-y-2.5">
+                    <div>
+                      <label className="block text-[10.5px] font-extrabold uppercase tracking-wider text-[#595959] mb-1">
+                        First Name
+                      </label>
+                      <input
+                        type="text"
+                        value={draftName}
+                        onChange={(e) => setDraftName(e.target.value)}
+                        placeholder="e.g., Gaurav"
+                        maxLength={32}
+                        className="w-full rounded-xl border border-[#D4D4D8] px-3 py-2 text-[13px] font-semibold text-[#141414] focus:outline-none focus:border-[#E21B22]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10.5px] font-extrabold uppercase tracking-wider text-[#595959] mb-1">
+                        Home City
+                      </label>
+                      <select
+                        value={draftCity}
+                        onChange={(e) => setDraftCity(e.target.value)}
+                        className="w-full rounded-xl border border-[#D4D4D8] px-3 py-2 text-[13px] font-semibold text-[#141414] bg-white focus:outline-none focus:border-[#E21B22]"
+                      >
+                        {["New Delhi", "Mumbai", "Bengaluru", "Kolkata", "Chennai", "Hyderabad", "Pune", "Ahmedabad", "Jaipur", "Other"].map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cleanName = draftName.trim();
+                          setReaderName(cleanName);
+                          setReaderCity(draftCity);
+                          setEditingProfile(false);
+                          try {
+                            localStorage.setItem(
+                              "dnp_local_profile",
+                              JSON.stringify({ name: cleanName, city: draftCity })
+                            );
+                          } catch {}
+                        }}
+                        className="bg-[#E21B22] text-white text-[12px] font-extrabold px-4 py-2 rounded-full cursor-pointer"
+                      >
+                        Save on This Device
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try {
+                            localStorage.removeItem("dnp_local_profile");
+                            localStorage.removeItem("dnp_saved_ids");
+                            localStorage.removeItem("dnp_my_beats");
+                            localStorage.removeItem("dnp_streak");
+                            localStorage.removeItem("dnp_last_visit");
+                            localStorage.removeItem(`dnp_read_${istDateKey}`);
+                            localStorage.removeItem(`dnp_quiz_${istDateKey}`);
+                          } catch {}
+                          setReaderName("");
+                          setReaderCity("New Delhi");
+                          setSavedIds([]);
+                          setMyBeats([]);
+                          setStreakDays(1);
+                          setReadIds([]);
+                          setQuizAnswers({});
+                          setEditingProfile(false);
+                        }}
+                        className="text-[11.5px] font-bold text-[#595959] hover:text-[#E21B22] cursor-pointer"
+                      >
+                        Clear Local Data
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <p className="text-[11px] text-[#666666] leading-snug">
+                  100% private: your profile, beats, streak &amp; saved briefs stay strictly on your phone. Zero sign-up, zero tracking.
+                </p>
+              </div>
+
+              {/* Reader Stats Grid */}
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="bg-white rounded-2xl border border-[#ECECEC] p-3 text-center">
+                  <div className="text-[22px] font-extrabold text-[#E21B22]">{streakDays}d</div>
+                  <div className="text-[10.5px] font-bold text-[#595959] uppercase">Streak</div>
+                </div>
+                <div className="bg-white rounded-2xl border border-[#ECECEC] p-3 text-center">
+                  <div className="text-[22px] font-extrabold text-[#141414]">{readIds.length}</div>
+                  <div className="text-[10.5px] font-bold text-[#595959] uppercase">Read Today</div>
+                </div>
+                <div className="bg-white rounded-2xl border border-[#ECECEC] p-3 text-center">
+                  <div className="text-[22px] font-extrabold text-[#16A34A]">{savedStories.length}</div>
+                  <div className="text-[10.5px] font-bold text-[#595959] uppercase">Saved</div>
+                </div>
+              </div>
+
+              {/* Install App Banner */}
+              <div className="rounded-2xl bg-[#0B0F1A] text-white p-4 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-extrabold uppercase text-[#FFD600]">
+                    ₹0 INSTALLABLE APP · OFFLINE READY
+                  </div>
+                  <div className="text-[14px] font-bold mt-0.5">
+                    Add Daily News Pointers to Home Screen
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleInstallClick}
+                  className="bg-[#E21B22] text-white text-[12px] font-extrabold px-3.5 py-2 rounded-full shrink-0 cursor-pointer"
+                >
+                  Install
+                </button>
+              </div>
+
+              {/* Bookmarked Stories */}
+              <div>
+                <h3 className="text-[13px] font-extrabold uppercase tracking-wider text-[#595959] mb-2.5">
+                  Saved Briefs ({savedStories.length})
+                </h3>
+                {savedStories.length === 0 ? (
+                  <div className="rounded-2xl bg-white border border-[#ECECEC] p-6 text-center text-[13px] text-[#595959]">
+                    Tap <strong>Save</strong> on any 4-Pointer card to build your offline reading list.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {savedStories.map((st) => (
+                      <div key={st.id} className="rounded-2xl bg-white border border-[#ECECEC] p-3.5">
+                        <div className="flex items-center justify-between text-[10.5px] font-extrabold mb-1">
+                          <span className="text-[#E21B22] uppercase">{st.category}</span>
+                          <button
+                            type="button"
+                            onClick={() => toggleSave(st.id)}
+                            className="text-[#595959] hover:text-[#E21B22] cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                        <div className="text-[14.5px] font-extrabold text-[#141414] leading-snug mb-1">
+                          {st.headline}
+                        </div>
+                        <p className="text-[12.5px] text-[#404040] leading-relaxed">{st.signal}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-2 text-center">
+                <a
+                  href="https://www.dailynewspointers.in"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-[#1A1A1A] bg-white border border-[#E5E7EB] px-4 py-2 rounded-full hover:border-[#141414]"
+                >
+                  Open Full Desktop Website
+                  <ArrowUpRight className="w-3.5 h-3.5 text-[#E21B22]" />
+                </a>
+              </div>
+            </div>
+          )}
+
+          {/* FLOATING CHAI & COMMUTE AUDIO MINI-PLAYER */}
+          {audioActive && audioQueue[audioIdx] && (
+            <div className="absolute bottom-3 left-3 right-3 z-30 rounded-2xl bg-[#0B0F1A]/95 text-white border border-[#E21B22] px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-2.5 backdrop-blur-md">
+              <div className="min-w-0 flex-1">
+                <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#FFD600]">
+                  CHAI &amp; COMMUTE BRIEF · {audioIdx + 1}/{audioQueue.length}
+                </div>
+                <div className="text-[12.5px] font-bold truncate">
+                  {audioQueue[audioIdx].headline}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={cycleAudioRate}
+                  className="text-[10.5px] font-extrabold px-2 py-1 rounded bg-[#1E293B] text-[#FFD600] cursor-pointer"
+                >
+                  {audioRate}x
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleAudioPlay}
+                  aria-label="Play or pause audio brief"
+                  className="w-8 h-8 rounded-full bg-[#E21B22] flex items-center justify-center cursor-pointer"
+                >
+                  {audioPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => speakIndex((audioIdx + 1) % audioQueue.length)}
+                  aria-label="Next story"
+                  className="p-1.5 rounded-full bg-[#1E293B] cursor-pointer"
+                >
+                  <SkipForward className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={closeAudio}
+                  aria-label="Close audio player"
+                  className="p-1 text-[#94A3B8] hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+        </main>
+
+        {/* 3. NATIVE 5-TAB BOTTOM NAVIGATION BAR */}
+        <nav className="shrink-0 bg-white border-t border-[#E5E7EB] px-2 py-1.5 grid grid-cols-5 z-30">
+          {(
+            [
+              { id: "swipe", label: "Swipe", Icon: Layers },
+              { id: "feed", label: "My Beats", Icon: Newspaper },
+              { id: "watch", label: "Watch", Icon: PlayCircle },
+              { id: "quiz", label: "Quiz", Icon: Trophy },
+              { id: "saved", label: "Saved", Icon: Bookmark },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                className={`flex flex-col items-center justify-center py-1 rounded-xl transition-colors cursor-pointer ${
+                  active ? "text-[#E21B22]" : "text-[#6B7280] hover:text-[#141414]"
+                }`}
+              >
+                <Icon className={`w-5 h-5 ${active ? "stroke-[2.5]" : "stroke-[2]"}`} />
+                <span className="text-[10.5px] font-extrabold mt-0.5">{label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* WHATSAPP SHARE CARD PREVIEW MODAL */}
+        {shareModal && (
+          <div className="absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-4 backdrop-blur-xs">
+            <div className="w-full max-w-[380px] bg-white rounded-2xl overflow-hidden shadow-2xl">
+              <div className="px-4 py-3 border-b border-[#ECECEC] flex items-center justify-between">
+                <span className="text-[13px] font-extrabold text-[#141414]">
+                  WhatsApp / Story Share Card
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShareModal(null)}
+                  className="p-1 text-[#595959] hover:text-[#141414] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-3 bg-[#F3F4F6] flex justify-center">
+                <img
+                  src={shareModal.dataUrl}
+                  alt="Shareable 4-Pointer Card"
+                  className="max-h-[380px] rounded-xl shadow-md border border-[#E5E7EB]"
+                />
+              </div>
+              <div className="p-3.5 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleNativeShareCard}
+                  className="flex-1 bg-[#16A34A] hover:bg-[#15803D] text-white text-[13px] font-extrabold py-2.5 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Share2 className="w-4 h-4" />
+                  Share / Save PNG
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    `${shareModal.story.headline}\n\n01 / Signal: ${shareModal.story.signal}\n\nRead in 45s on Daily News Pointers: https://www.dailynewspointers.in/app`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-[#0B0F1A] text-white text-[13px] font-extrabold px-4 py-2.5 rounded-xl"
+                >
+                  WhatsApp Text
+                </a>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* INSTALL APP GUIDE MODAL (Android + iPhone ₹0 PWA) */}
+        {showInstallModal && (
+          <div className="absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-4 backdrop-blur-xs">
+            <div className="w-full max-w-[360px] bg-white rounded-2xl overflow-hidden shadow-2xl p-5 space-y-4">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-2.5">
+                  <img src="/icons/icon-192.png" alt="DNP App Icon" className="w-12 h-12 rounded-xl" />
+                  <div>
+                    <div className="text-[16px] font-extrabold text-[#141414]">Install DNP App</div>
+                    <div className="text-[11.5px] font-semibold text-[#16A34A]">
+                      100% Free · Full-Screen · Offline Ready
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowInstallModal(false)}
+                  className="p-1 text-[#595959] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-2.5 text-[13px] text-[#333]">
+                <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
+                  <div className="font-extrabold text-[#141414] flex items-center gap-1.5 mb-1">
+                    <Smartphone className="w-4 h-4 text-[#E21B22]" /> On Android (Chrome)
+                  </div>
+                  Tap the <strong>⋮ Menu</strong> (top-right) → tap <strong>Add to Home screen</strong> → <strong>Install</strong>.
+                </div>
+                <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
+                  <div className="font-extrabold text-[#141414] flex items-center gap-1.5 mb-1">
+                    <Check className="w-4 h-4 text-[#16A34A]" /> On iPhone (Safari)
+                  </div>
+                  Tap the <strong>Share (⬆️)</strong> button at the bottom → tap <strong>Add to Home Screen</strong> → <strong>Add</strong>.
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowInstallModal(false)}
+                className="w-full bg-[#0B0F1A] text-white text-[13px] font-extrabold py-2.5 rounded-xl cursor-pointer"
+              >
+                Got It!
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

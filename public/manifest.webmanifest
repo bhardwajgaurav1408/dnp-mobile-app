@@ -1,0 +1,26 @@
+{
+  "name": "Daily News Pointers — 4-Pointer India News",
+  "short_name": "DNP News",
+  "description": "India & global news decoded into crisp, verified 45-second 4-Pointer briefs, daily quiz, audio digest, and YouTube explainers.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B0F1A",
+  "theme_color": "#E21B22",
+  "categories": ["news", "magazines", "education"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

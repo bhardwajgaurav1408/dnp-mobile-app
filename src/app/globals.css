@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+:root {
+  --font-sans: var(--font-rethink-sans), var(--font-noto-devanagari), system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+  background-color: #ffffff;
+  color: #141414;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+
+@keyframes dnp-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.dnp-ticker-track {
+  display: flex;
+  width: max-content;
+  animation: dnp-marquee 28s linear infinite;
+}
+
+.dnp-ticker-track:hover {
+  animation-play-state: paused;
+}
+
+/* Hide scrollbars cleanly for swipe deck & horizontal chips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
