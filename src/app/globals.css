@@ -41,12 +41,15 @@ body {
   scrollbar-width: none;
 }
 
-/* Reading Preferences: Font Size */
+/* Reading Preferences: Proportional Font Scale */
 [data-dnp-font="sm"] {
-  font-size: 92%;
+  --dnp-scale: 1.05;
+}
+[data-dnp-font="md"] {
+  --dnp-scale: 1.18;
 }
 [data-dnp-font="lg"] {
-  font-size: 112%;
+  --dnp-scale: 1.32;
 }
 
 /* Reading Preferences: Dark (Night Mode) */

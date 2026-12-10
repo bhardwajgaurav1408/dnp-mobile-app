@@ -449,15 +449,15 @@ export function DnpAppShell({
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-2.5 h-2.5 rounded-full bg-[#E21B22] animate-pulse shrink-0" />
             <div className="leading-none">
-              <div className="text-[16px] font-extrabold tracking-tight flex items-center gap-1.5">
+              <div className="text-[calc(16px*var(--dnp-scale,1.18))] font-extrabold tracking-tight flex items-center gap-1.5">
                 <span>
                   DNP<span className="text-[#E21B22]">.</span>
                 </span>
-                <span className="text-[12px] font-bold text-[#FF6B70] font-hindi">
+                <span className="text-[calc(12px*var(--dnp-scale,1.18))] font-bold text-[#FF6B70] font-hindi">
                   डेली न्यूज़ पॉइंटर्स
                 </span>
               </div>
-              <div className="text-[10px] text-[#94A3B8] font-semibold mt-0.5">
+              <div className="text-[calc(10px*var(--dnp-scale,1.18))] text-[#94A3B8] font-semibold mt-0.5">
                 THE 4-POINTER APP · {istDateLabel}
               </div>
             </div>
@@ -469,7 +469,7 @@ export function DnpAppShell({
               type="button"
               onClick={() => setActiveTab("quiz")}
               title="Daily Reading Streak"
-              className="inline-flex items-center gap-1 bg-[#1E293B] border border-[#334155] text-[#FFD600] px-2 py-1 rounded-full text-[11px] font-extrabold cursor-pointer"
+              className="inline-flex items-center gap-1 bg-[#1E293B] border border-[#334155] text-[#FFD600] px-2 py-1 rounded-full text-[calc(11px*var(--dnp-scale,1.18))] font-extrabold cursor-pointer"
             >
               <Flame className="w-3.5 h-3.5 fill-[#FF6B00] text-[#FF6B00]" />
               {streakDays}d
@@ -480,7 +480,7 @@ export function DnpAppShell({
               type="button"
               onClick={toggleAudioPlay}
               title="Listen to Today's Top 5 Briefs"
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[calc(11px*var(--dnp-scale,1.18))] font-extrabold transition-colors cursor-pointer ${
                 audioPlaying
                   ? "bg-[#E21B22] text-white"
                   : "bg-[#1E293B] text-white hover:bg-[#334155]"
@@ -495,7 +495,7 @@ export function DnpAppShell({
               <button
                 type="button"
                 onClick={handleInstallClick}
-                className="inline-flex items-center gap-1 bg-[#E21B22] hover:bg-[#C8161D] text-white px-2.5 py-1 rounded-full text-[11px] font-extrabold cursor-pointer"
+                className="inline-flex items-center gap-1 bg-[#E21B22] hover:bg-[#C8161D] text-white px-2.5 py-1 rounded-full text-[calc(11px*var(--dnp-scale,1.18))] font-extrabold cursor-pointer"
               >
                 <Download className="w-3 h-3" />
                 Install
@@ -506,7 +506,7 @@ export function DnpAppShell({
 
         {/* Offline Banner */}
         {isOffline && (
-          <div className="bg-[#FEF3C7] text-[#92400E] px-3 py-1 text-[11px] font-bold flex items-center justify-center gap-1.5 shrink-0">
+          <div className="bg-[#FEF3C7] text-[#92400E] px-3 py-1 text-[calc(11px*var(--dnp-scale,1.18))] font-bold flex items-center justify-center gap-1.5 shrink-0">
             <WifiOff className="w-3.5 h-3.5" />
             Offline Mode — Reading cached 48-hour 4-Pointer briefs
           </div>
@@ -550,49 +550,49 @@ export function DnpAppShell({
                             />
                           )}
                           <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                            <span className="bg-[#E21B22] text-white text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full shadow">
+                            <span className="bg-[#E21B22] text-white text-[calc(10px*var(--dnp-scale,1.18))] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full shadow">
                               {story.category}
                             </span>
                             {story.region === "GLOBAL" && (
-                              <span className="bg-[#0B0F1A]/85 text-[#FFD600] text-[10px] font-extrabold uppercase px-2 py-1 rounded-full">
+                              <span className="bg-[#0B0F1A]/85 text-[#FFD600] text-[calc(10px*var(--dnp-scale,1.18))] font-extrabold uppercase px-2 py-1 rounded-full">
                                 GLOBAL
                               </span>
                             )}
                           </div>
-                          <span className="absolute top-3 right-3 bg-[#0B0F1A]/80 text-white text-[10px] font-bold px-2.5 py-1 rounded-full">
+                          <span className="absolute top-3 right-3 bg-[#0B0F1A]/80 text-white text-[calc(10px*var(--dnp-scale,1.18))] font-bold px-2.5 py-1 rounded-full">
                             {idx + 1} / {swipeStories.length}
                           </span>
                         </div>
 
                         {/* Crisp 4-Pointer Body */}
                         <div className="px-4 pt-3.5 pb-2 space-y-2.5">
-                          <div className="flex items-center justify-between text-[11px] text-[#595959] font-semibold">
+                          <div className="flex items-center justify-between text-[calc(11px*var(--dnp-scale,1.18))] text-[#595959] font-semibold">
                             <span>{story.readTimeSec}s 4-Pointer Read</span>
                             <span suppressHydrationWarning>{timeAgo(story.publishedAt)}</span>
                           </div>
 
-                          <h1 className="text-[20px] leading-[1.24] font-extrabold text-[#141414] tracking-[-0.015em]">
+                          <h1 className="text-[calc(20px*var(--dnp-scale,1.18))] leading-[1.24] font-extrabold text-[#141414] tracking-[-0.015em]">
                             {story.headline}
                           </h1>
 
                           {/* 01 / THE SIGNAL */}
                           <div className="border-l-[3px] border-[#E21B22] bg-[#FAFAFA] rounded-r-lg px-3 py-2">
-                            <div className="text-[10px] font-extrabold tracking-wider uppercase text-[#E21B22] mb-0.5">
+                            <div className="text-[calc(10px*var(--dnp-scale,1.18))] font-extrabold tracking-wider uppercase text-[#E21B22] mb-0.5">
                               01 / The Signal
                             </div>
-                            <p className="text-[13.5px] leading-[1.45] font-semibold text-[#1A1A1A]">
+                            <p className="text-[calc(13.5px*var(--dnp-scale,1.18))] leading-[1.45] font-semibold text-[#1A1A1A]">
                               {story.signal}
                             </p>
                           </div>
 
                           {/* 02 / THE DECODE (Crisp top 2 points for 45s mobile screen) */}
                           <div className="space-y-1.5">
-                            <div className="text-[10px] font-extrabold tracking-wider uppercase text-[#595959]">
+                            <div className="text-[calc(10px*var(--dnp-scale,1.18))] font-extrabold tracking-wider uppercase text-[#595959]">
                               02 / The Decode
                             </div>
                             {story.decodePoints.slice(0, 2).map((pt, i) => (
-                              <div key={i} className="flex items-start gap-2 text-[13px] leading-[1.45] text-[#333333]">
-                                <span className="text-[11px] font-extrabold text-[#E21B22] mt-0.5 shrink-0">
+                              <div key={i} className="flex items-start gap-2 text-[calc(13px*var(--dnp-scale,1.18))] leading-[1.45] text-[#333333]">
+                                <span className="text-[calc(11px*var(--dnp-scale,1.18))] font-extrabold text-[#E21B22] mt-0.5 shrink-0">
                                   0{i + 1}
                                 </span>
                                 <span>{pt}</span>
@@ -603,18 +603,18 @@ export function DnpAppShell({
                           {/* 03 / INDIA LENS & 04 / WHAT NEXT */}
                           <div className="grid grid-cols-2 gap-2 pt-0.5">
                             <div className="bg-[#F6F6F6] rounded-lg p-2.5">
-                              <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-[#141414] mb-0.5">
+                              <div className="text-[calc(9.5px*var(--dnp-scale,1.18))] font-extrabold uppercase tracking-wider text-[#141414] mb-0.5">
                                 03 / India Lens
                               </div>
-                              <p className="text-[12px] leading-[1.38] text-[#404040] line-clamp-3">
+                              <p className="text-[calc(12px*var(--dnp-scale,1.18))] leading-[1.38] text-[#404040] line-clamp-3">
                                 {story.whyItMatters}
                               </p>
                             </div>
                             <div className="bg-[#F6F6F6] rounded-lg p-2.5">
-                              <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-[#141414] mb-0.5">
+                              <div className="text-[calc(9.5px*var(--dnp-scale,1.18))] font-extrabold uppercase tracking-wider text-[#141414] mb-0.5">
                                 04 / What Next
                               </div>
-                              <p className="text-[12px] leading-[1.38] text-[#404040] line-clamp-3">
+                              <p className="text-[calc(12px*var(--dnp-scale,1.18))] leading-[1.38] text-[#404040] line-clamp-3">
                                 {story.whatNext}
                               </p>
                             </div>
@@ -629,7 +629,7 @@ export function DnpAppShell({
                             type="button"
                             onClick={() => handleOpenShareCard(story)}
                             disabled={shareBusy}
-                            className="inline-flex items-center gap-1.5 bg-[#16A34A] hover:bg-[#15803D] text-white text-[11.5px] font-extrabold px-3 py-1.5 rounded-full cursor-pointer shadow-sm"
+                            className="inline-flex items-center gap-1.5 bg-[#16A34A] hover:bg-[#15803D] text-white text-[calc(11.5px*var(--dnp-scale,1.18))] font-extrabold px-3 py-1.5 rounded-full cursor-pointer shadow-sm"
                           >
                             <Share2 className="w-3.5 h-3.5" />
                             WhatsApp Card
@@ -637,7 +637,7 @@ export function DnpAppShell({
                           <button
                             type="button"
                             onClick={() => toggleSave(story.id)}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-bold cursor-pointer ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[calc(11.5px*var(--dnp-scale,1.18))] font-bold cursor-pointer ${
                               isSaved
                                 ? "bg-[#141414] text-white"
                                 : "bg-white border border-[#E5E7EB] text-[#1A1A1A]"
@@ -683,7 +683,7 @@ export function DnpAppShell({
               <MarketTicker initialFeed={initialMarketFeed} />
 
               {/* Compact Metro Weather Strip */}
-              <div className="px-4 py-2 bg-[#FAFAFA] border-b border-[#ECECEC] flex items-center justify-between text-[11px] font-bold text-[#333]">
+              <div className="px-4 py-2 bg-[#FAFAFA] border-b border-[#ECECEC] flex items-center justify-between text-[calc(11px*var(--dnp-scale,1.18))] font-bold text-[#333]">
                 {initialWeather.map((w) => (
                   <span key={w.code}>
                     {w.code} <span className="text-[#E21B22]">{w.tempC}°C</span>
@@ -694,7 +694,7 @@ export function DnpAppShell({
               {/* My Beats Personalizer */}
               <div className="p-4 border-b border-[#ECECEC] bg-white">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#E21B22] flex items-center gap-1">
+                  <span className="text-[calc(11px*var(--dnp-scale,1.18))] font-extrabold uppercase tracking-wider text-[#E21B22] flex items-center gap-1">
                     <Sparkles className="w-3.5 h-3.5" />
                     Personalize My Beats
                   </span>
@@ -707,7 +707,7 @@ export function DnpAppShell({
                           localStorage.setItem("dnp_my_beats", "[]");
                         } catch {}
                       }}
-                      className="text-[11px] font-bold text-[#595959] underline cursor-pointer"
+                      className="text-[calc(11px*var(--dnp-scale,1.18))] font-bold text-[#595959] underline cursor-pointer"
                     >
                       Show All
                     </button>
@@ -721,7 +721,7 @@ export function DnpAppShell({
                         key={cat}
                         type="button"
                         onClick={() => toggleBeat(cat)}
-                        className={`px-2.5 py-1 rounded-full text-[11.5px] font-bold transition-colors cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-full text-[calc(11.5px*var(--dnp-scale,1.18))] font-bold transition-colors cursor-pointer ${
                           active
                             ? "bg-[#E21B22] text-white"
                             : "bg-[#F3F4F6] text-[#1A1A1A] hover:bg-[#E5E7EB]"
@@ -753,28 +753,28 @@ export function DnpAppShell({
                         />
                       )}
                       <div className="p-3.5 space-y-2">
-                        <div className="flex items-center justify-between text-[11px] font-bold">
+                        <div className="flex items-center justify-between text-[calc(11px*var(--dnp-scale,1.18))] font-bold">
                           <span className="text-[#E21B22] uppercase">{story.category}</span>
                           <span suppressHydrationWarning className="text-[#595959]">
                             {timeAgo(story.publishedAt)}
                           </span>
                         </div>
-                        <h3 className="text-[16px] font-extrabold leading-snug text-[#141414]">
+                        <h3 className="text-[calc(16px*var(--dnp-scale,1.18))] font-extrabold leading-snug text-[#141414]">
                           {story.headline}
                         </h3>
-                        <p className="text-[13px] leading-relaxed text-[#404040]">{story.signal}</p>
+                        <p className="text-[calc(13px*var(--dnp-scale,1.18))] leading-relaxed text-[#404040]">{story.signal}</p>
                         <div className="pt-1 flex items-center justify-between">
                           <button
                             type="button"
                             onClick={() => handleOpenShareCard(story)}
-                            className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[#16A34A] cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[calc(11.5px*var(--dnp-scale,1.18))] font-bold text-[#16A34A] cursor-pointer"
                           >
                             <Share2 className="w-3.5 h-3.5" /> Share Card
                           </button>
                           <button
                             type="button"
                             onClick={() => toggleSave(story.id)}
-                            className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[#141414] cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[calc(11.5px*var(--dnp-scale,1.18))] font-bold text-[#141414] cursor-pointer"
                           >
                             <Bookmark className="w-3.5 h-3.5" fill={isSaved ? "currentColor" : "none"} />
                             {isSaved ? "Saved" : "Save"}
@@ -793,16 +793,16 @@ export function DnpAppShell({
             <div className="h-full overflow-y-auto bg-[#0B0F1A] text-white p-4 pb-20 space-y-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="text-[11px] font-extrabold tracking-widest uppercase text-[#FF5C62]">
+                  <div className="text-[calc(11px*var(--dnp-scale,1.18))] font-extrabold tracking-widest uppercase text-[#FF5C62]">
                     @DAILYNEWSPOINTERS
                   </div>
-                  <h2 className="text-[20px] font-extrabold">Watch &amp; Decode</h2>
+                  <h2 className="text-[calc(20px*var(--dnp-scale,1.18))] font-extrabold">Watch &amp; Decode</h2>
                 </div>
                 <a
                   href="https://www.youtube.com/@dailynewspointers?sub_confirmation=1"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="bg-[#E21B22] hover:bg-[#C8161D] text-white text-[12px] font-extrabold px-3.5 py-1.5 rounded-full inline-flex items-center gap-1"
+                  className="bg-[#E21B22] hover:bg-[#C8161D] text-white text-[calc(12px*var(--dnp-scale,1.18))] font-extrabold px-3.5 py-1.5 rounded-full inline-flex items-center gap-1"
                 >
                   Subscribe
                   <ArrowUpRight className="w-3.5 h-3.5" />
@@ -814,7 +814,7 @@ export function DnpAppShell({
                   key={vid.id}
                   className="rounded-2xl bg-[#141A29] border border-[#242D40] overflow-hidden"
                 >
-                  <div className="px-3.5 py-2 flex items-center justify-between text-[10.5px] font-extrabold tracking-wider">
+                  <div className="px-3.5 py-2 flex items-center justify-between text-[calc(10.5px*var(--dnp-scale,1.18))] font-extrabold tracking-wider">
                     <span className="text-[#FFD600]">{vid.tag}</span>
                     <span className="text-[#94A3B8]">{vid.duration}</span>
                   </div>
@@ -829,7 +829,7 @@ export function DnpAppShell({
                     />
                   </div>
                   <div className="p-3.5">
-                    <h3 className="text-[15px] font-extrabold leading-snug text-white">
+                    <h3 className="text-[calc(15px*var(--dnp-scale,1.18))] font-extrabold leading-snug text-white">
                       {vid.title}
                     </h3>
                   </div>
@@ -844,20 +844,20 @@ export function DnpAppShell({
               {/* Streak Banner */}
               <div className="rounded-2xl bg-[#0B0F1A] text-white p-4 flex items-center justify-between border border-[#242D40]">
                 <div>
-                  <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#FFD600]">
+                  <div className="text-[calc(10.5px*var(--dnp-scale,1.18))] font-extrabold uppercase tracking-wider text-[#FFD600]">
                     DAILY 30-SECOND CHALLENGE
                   </div>
-                  <h2 className="text-[19px] font-extrabold mt-0.5">4-Pointer News Quiz</h2>
-                  <p className="text-[12px] text-[#94A3B8] mt-0.5">
+                  <h2 className="text-[calc(19px*var(--dnp-scale,1.18))] font-extrabold mt-0.5">4-Pointer News Quiz</h2>
+                  <p className="text-[calc(12px*var(--dnp-scale,1.18))] text-[#94A3B8] mt-0.5">
                     Test your recall from today&apos;s verified India &amp; global briefs
                   </p>
                 </div>
                 <div className="text-center bg-[#1E293B] border border-[#FFD600]/40 rounded-xl px-3.5 py-2 shrink-0">
                   <Flame className="w-5 h-5 fill-[#FF6B00] text-[#FF6B00] mx-auto" />
-                  <div className="text-[16px] font-extrabold text-[#FFD600] leading-tight">
+                  <div className="text-[calc(16px*var(--dnp-scale,1.18))] font-extrabold text-[#FFD600] leading-tight">
                     {streakDays} Day
                   </div>
-                  <div className="text-[9.5px] text-[#94A3B8] font-bold uppercase">Streak</div>
+                  <div className="text-[calc(9.5px*var(--dnp-scale,1.18))] text-[#94A3B8] font-bold uppercase">Streak</div>
                 </div>
               </div>
 
@@ -869,11 +869,11 @@ export function DnpAppShell({
                     key={q.id}
                     className="rounded-2xl bg-white border border-[#ECECEC] p-4 space-y-3 shadow-xs"
                   >
-                    <div className="flex items-center justify-between text-[11px] font-extrabold">
+                    <div className="flex items-center justify-between text-[calc(11px*var(--dnp-scale,1.18))] font-extrabold">
                       <span className="text-[#E21B22]">QUESTION 0{idx + 1} / 0{dailyQuiz.length}</span>
                       <span className="text-[#595959] uppercase">{q.category}</span>
                     </div>
-                    <p className="text-[14.5px] font-bold text-[#141414] leading-snug">{q.prompt}</p>
+                    <p className="text-[calc(14.5px*var(--dnp-scale,1.18))] font-bold text-[#141414] leading-snug">{q.prompt}</p>
                     <div className="space-y-2">
                       {q.options.map((opt, oIdx) => {
                         let cls =
@@ -893,7 +893,7 @@ export function DnpAppShell({
                             type="button"
                             disabled={answered}
                             onClick={() => handleAnswerQuiz(q.id, oIdx)}
-                            className={`w-full text-left px-3 py-2.5 rounded-xl border text-[13px] font-semibold transition-all cursor-pointer ${cls}`}
+                            className={`w-full text-left px-3 py-2.5 rounded-xl border text-[calc(13px*var(--dnp-scale,1.18))] font-semibold transition-all cursor-pointer ${cls}`}
                           >
                             {opt}
                           </button>
@@ -901,7 +901,7 @@ export function DnpAppShell({
                       })}
                     </div>
                     {answered && (
-                      <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 text-[12px] text-[#334155]">
+                      <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 text-[calc(12px*var(--dnp-scale,1.18))] text-[#334155]">
                         <span className="font-extrabold text-[#141414]">4-Pointer Fact: </span>
                         {q.explanation}
                       </div>
@@ -913,10 +913,10 @@ export function DnpAppShell({
               {quizCompleted && (
                 <div className="rounded-2xl bg-[#E21B22] text-white p-4 text-center space-y-2.5 shadow-md">
                   <Trophy className="w-8 h-8 text-[#FFD600] mx-auto" />
-                  <div className="text-[20px] font-extrabold">
+                  <div className="text-[calc(20px*var(--dnp-scale,1.18))] font-extrabold">
                     You scored {quizScore} / {dailyQuiz.length}!
                   </div>
-                  <p className="text-[12.5px] text-white/90">
+                  <p className="text-[calc(12.5px*var(--dnp-scale,1.18))] text-white/90">
                     {quizScore === dailyQuiz.length
                       ? "Signal Master! You're sharper than 95% of readers today."
                       : "Great daily habit! Come back tomorrow to grow your streak."}
@@ -927,7 +927,7 @@ export function DnpAppShell({
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 bg-[#0B0F1A] text-[#FFD600] px-4 py-2 rounded-full text-[12.5px] font-extrabold"
+                    className="inline-flex items-center gap-1.5 bg-[#0B0F1A] text-[#FFD600] px-4 py-2 rounded-full text-[calc(12.5px*var(--dnp-scale,1.18))] font-extrabold"
                   >
                     <Share2 className="w-3.5 h-3.5" />
                     Share My Score on WhatsApp
@@ -944,14 +944,14 @@ export function DnpAppShell({
               <div className="rounded-2xl bg-white border border-[#ECECEC] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-11 h-11 rounded-full bg-[#141414] text-white flex items-center justify-center text-[15px] font-extrabold shrink-0">
+                    <div className="w-11 h-11 rounded-full bg-[#141414] text-white flex items-center justify-center text-[calc(15px*var(--dnp-scale,1.18))] font-extrabold shrink-0">
                       {(readerName.trim()[0] || "R").toUpperCase()}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[15px] font-extrabold text-[#141414] truncate">
+                      <div className="text-[calc(15px*var(--dnp-scale,1.18))] font-extrabold text-[#141414] truncate">
                         {readerName.trim() || "DNP Reader"}
                       </div>
-                      <div className="text-[11.5px] font-semibold text-[#595959] flex items-center gap-1.5">
+                      <div className="text-[calc(11.5px*var(--dnp-scale,1.18))] font-semibold text-[#595959] flex items-center gap-1.5">
                         <span>{readerCity}</span>
                         <span>·</span>
                         <span className="text-[#16A34A] font-bold">On-Device Only</span>
@@ -965,7 +965,7 @@ export function DnpAppShell({
                       setDraftCity(readerCity);
                       setEditingProfile((v) => !v);
                     }}
-                    className="text-[11.5px] font-extrabold text-[#141414] bg-[#F4F5F7] hover:bg-[#E5E7EB] px-3 py-1.5 rounded-full shrink-0 cursor-pointer"
+                    className="text-[calc(11.5px*var(--dnp-scale,1.18))] font-extrabold text-[#141414] bg-[#F4F5F7] hover:bg-[#E5E7EB] px-3 py-1.5 rounded-full shrink-0 cursor-pointer"
                   >
                     {editingProfile ? "Cancel" : "Edit"}
                   </button>
@@ -974,7 +974,7 @@ export function DnpAppShell({
                 {editingProfile && (
                   <div className="pt-2 border-t border-[#ECECEC] space-y-2.5">
                     <div>
-                      <label className="block text-[10.5px] font-extrabold uppercase tracking-wider text-[#595959] mb-1">
+                      <label className="block text-[calc(10.5px*var(--dnp-scale,1.18))] font-extrabold uppercase tracking-wider text-[#595959] mb-1">
                         First Name
                       </label>
                       <input
@@ -983,17 +983,17 @@ export function DnpAppShell({
                         onChange={(e) => setDraftName(e.target.value)}
                         placeholder="e.g., Gaurav"
                         maxLength={32}
-                        className="w-full rounded-xl border border-[#D4D4D8] px-3 py-2 text-[13px] font-semibold text-[#141414] focus:outline-none focus:border-[#E21B22]"
+                        className="w-full rounded-xl border border-[#D4D4D8] px-3 py-2 text-[calc(13px*var(--dnp-scale,1.18))] font-semibold text-[#141414] focus:outline-none focus:border-[#E21B22]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10.5px] font-extrabold uppercase tracking-wider text-[#595959] mb-1">
+                      <label className="block text-[calc(10.5px*var(--dnp-scale,1.18))] font-extrabold uppercase tracking-wider text-[#595959] mb-1">
                         Home City
                       </label>
                       <select
                         value={draftCity}
                         onChange={(e) => setDraftCity(e.target.value)}
-                        className="w-full rounded-xl border border-[#D4D4D8] px-3 py-2 text-[13px] font-semibold text-[#141414] bg-white focus:outline-none focus:border-[#E21B22]"
+                        className="w-full rounded-xl border border-[#D4D4D8] px-3 py-2 text-[calc(13px*var(--dnp-scale,1.18))] font-semibold text-[#141414] bg-white focus:outline-none focus:border-[#E21B22]"
                       >
                         {["New Delhi", "Mumbai", "Bengaluru", "Kolkata", "Chennai", "Hyderabad", "Pune", "Ahmedabad", "Jaipur", "Other"].map((c) => (
                           <option key={c} value={c}>
@@ -1017,7 +1017,7 @@ export function DnpAppShell({
                             );
                           } catch {}
                         }}
-                        className="bg-[#E21B22] text-white text-[12px] font-extrabold px-4 py-2 rounded-full cursor-pointer"
+                        className="bg-[#E21B22] text-white text-[calc(12px*var(--dnp-scale,1.18))] font-extrabold px-4 py-2 rounded-full cursor-pointer"
                       >
                         Save on This Device
                       </button>
@@ -1042,7 +1042,7 @@ export function DnpAppShell({
                           setQuizAnswers({});
                           setEditingProfile(false);
                         }}
-                        className="text-[11.5px] font-bold text-[#595959] hover:text-[#E21B22] cursor-pointer"
+                        className="text-[calc(11.5px*var(--dnp-scale,1.18))] font-bold text-[#595959] hover:text-[#E21B22] cursor-pointer"
                       >
                         Clear Local Data
                       </button>
@@ -1050,7 +1050,7 @@ export function DnpAppShell({
                   </div>
                 )}
 
-                <p className="text-[11px] text-[#666666] leading-snug">
+                <p className="text-[calc(11px*var(--dnp-scale,1.18))] text-[#666666] leading-snug">
                   100% private: your profile, beats, streak &amp; saved briefs stay strictly on your phone. Zero sign-up, zero tracking.
                 </p>
               </div>
@@ -1058,33 +1058,33 @@ export function DnpAppShell({
               {/* Reader Stats Grid */}
               <div className="grid grid-cols-3 gap-2.5">
                 <div className="bg-white rounded-2xl border border-[#ECECEC] p-3 text-center">
-                  <div className="text-[22px] font-extrabold text-[#E21B22]">{streakDays}d</div>
-                  <div className="text-[10.5px] font-bold text-[#595959] uppercase">Streak</div>
+                  <div className="text-[calc(22px*var(--dnp-scale,1.18))] font-extrabold text-[#E21B22]">{streakDays}d</div>
+                  <div className="text-[calc(10.5px*var(--dnp-scale,1.18))] font-bold text-[#595959] uppercase">Streak</div>
                 </div>
                 <div className="bg-white rounded-2xl border border-[#ECECEC] p-3 text-center">
-                  <div className="text-[22px] font-extrabold text-[#141414]">{readIds.length}</div>
-                  <div className="text-[10.5px] font-bold text-[#595959] uppercase">Read Today</div>
+                  <div className="text-[calc(22px*var(--dnp-scale,1.18))] font-extrabold text-[#141414]">{readIds.length}</div>
+                  <div className="text-[calc(10.5px*var(--dnp-scale,1.18))] font-bold text-[#595959] uppercase">Read Today</div>
                 </div>
                 <div className="bg-white rounded-2xl border border-[#ECECEC] p-3 text-center">
-                  <div className="text-[22px] font-extrabold text-[#16A34A]">{savedStories.length}</div>
-                  <div className="text-[10.5px] font-bold text-[#595959] uppercase">Saved</div>
+                  <div className="text-[calc(22px*var(--dnp-scale,1.18))] font-extrabold text-[#16A34A]">{savedStories.length}</div>
+                  <div className="text-[calc(10.5px*var(--dnp-scale,1.18))] font-bold text-[#595959] uppercase">Saved</div>
                 </div>
               </div>
 
               {/* Install App Banner */}
               <div className="rounded-2xl bg-[#0B0F1A] text-white p-4 flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-[11px] font-extrabold uppercase text-[#FFD600]">
+                  <div className="text-[calc(11px*var(--dnp-scale,1.18))] font-extrabold uppercase text-[#FFD600]">
                     ₹0 INSTALLABLE APP · OFFLINE READY
                   </div>
-                  <div className="text-[14px] font-bold mt-0.5">
+                  <div className="text-[calc(14px*var(--dnp-scale,1.18))] font-bold mt-0.5">
                     Add Daily News Pointers to Home Screen
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={handleInstallClick}
-                  className="bg-[#E21B22] text-white text-[12px] font-extrabold px-3.5 py-2 rounded-full shrink-0 cursor-pointer"
+                  className="bg-[#E21B22] text-white text-[calc(12px*var(--dnp-scale,1.18))] font-extrabold px-3.5 py-2 rounded-full shrink-0 cursor-pointer"
                 >
                   Install
                 </button>
@@ -1093,17 +1093,17 @@ export function DnpAppShell({
               {/* Free Push Notifications Card (OneSignal Web Push) */}
               <div className="rounded-2xl bg-white border border-[#ECECEC] p-4 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-extrabold uppercase text-[#E21B22]">
+                  <div className="text-[calc(11px*var(--dnp-scale,1.18))] font-extrabold uppercase text-[#E21B22]">
                     BREAKING &amp; EDITION ALERTS
                   </div>
-                  <div className="text-[13.5px] font-extrabold text-[#141414] mt-0.5">
+                  <div className="text-[calc(13.5px*var(--dnp-scale,1.18))] font-extrabold text-[#141414] mt-0.5">
                     {pushStatus === "granted"
                       ? "Phone Alerts Active"
                       : pushStatus === "denied"
                         ? "Alerts Blocked in Browser"
                         : "Get Morning & Evening 4-Pointer Alerts"}
                   </div>
-                  <p className="text-[11px] text-[#666666] mt-0.5 leading-snug">
+                  <p className="text-[calc(11px*var(--dnp-scale,1.18))] text-[#666666] mt-0.5 leading-snug">
                     {pushStatus === "unsupported"
                       ? "On iPhone, tap Add to Home Screen first to enable push alerts."
                       : "Anonymous device token only — zero email or phone number needed."}
@@ -1139,7 +1139,7 @@ export function DnpAppShell({
                       setPushBusy(false);
                     }
                   }}
-                  className={`text-[12px] font-extrabold px-3.5 py-2 rounded-full shrink-0 cursor-pointer ${
+                  className={`text-[calc(12px*var(--dnp-scale,1.18))] font-extrabold px-3.5 py-2 rounded-full shrink-0 cursor-pointer ${
                     pushStatus === "granted"
                       ? "bg-[#DCFCE7] text-[#15803D]"
                       : pushStatus === "unsupported"
@@ -1153,13 +1153,13 @@ export function DnpAppShell({
 
               {/* Reading Preferences (Font Size, Theme, Audio Speed) */}
               <div className="rounded-2xl bg-white border border-[#ECECEC] p-4 space-y-3">
-                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#E21B22]">
+                <div className="text-[calc(11px*var(--dnp-scale,1.18))] font-extrabold uppercase tracking-wider text-[#E21B22]">
                   READING PREFERENCES
                 </div>
 
                 {/* Font Size */}
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12.5px] font-bold text-[#141414]">Text Size</span>
+                  <span className="text-[calc(12.5px*var(--dnp-scale,1.18))] font-bold text-[#141414]">Text Size</span>
                   <div className="inline-flex rounded-full bg-[#F4F5F7] p-0.5">
                     {(
                       [
@@ -1180,7 +1180,7 @@ export function DnpAppShell({
                             );
                           } catch {}
                         }}
-                        className={`px-3 py-1 rounded-full text-[11.5px] font-extrabold cursor-pointer transition-colors ${
+                        className={`px-3 py-1 rounded-full text-[calc(11.5px*var(--dnp-scale,1.18))] font-extrabold cursor-pointer transition-colors ${
                           fontScale === opt.id
                             ? "bg-[#141414] text-white"
                             : "text-[#595959]"
@@ -1194,7 +1194,7 @@ export function DnpAppShell({
 
                 {/* Theme */}
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12.5px] font-bold text-[#141414]">Theme</span>
+                  <span className="text-[calc(12.5px*var(--dnp-scale,1.18))] font-bold text-[#141414]">Theme</span>
                   <div className="inline-flex rounded-full bg-[#F4F5F7] p-0.5">
                     {(
                       [
@@ -1214,7 +1214,7 @@ export function DnpAppShell({
                             );
                           } catch {}
                         }}
-                        className={`px-3 py-1 rounded-full text-[11.5px] font-extrabold cursor-pointer transition-colors ${
+                        className={`px-3 py-1 rounded-full text-[calc(11.5px*var(--dnp-scale,1.18))] font-extrabold cursor-pointer transition-colors ${
                           themeMode === opt.id
                             ? "bg-[#141414] text-white"
                             : "text-[#595959]"
@@ -1228,7 +1228,7 @@ export function DnpAppShell({
 
                 {/* Audio Brief Speed */}
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12.5px] font-bold text-[#141414]">Audio Speed</span>
+                  <span className="text-[calc(12.5px*var(--dnp-scale,1.18))] font-bold text-[#141414]">Audio Speed</span>
                   <div className="inline-flex rounded-full bg-[#F4F5F7] p-0.5">
                     {([1, 1.25] as const).map((rate) => (
                       <button
@@ -1244,7 +1244,7 @@ export function DnpAppShell({
                             );
                           } catch {}
                         }}
-                        className={`px-3 py-1 rounded-full text-[11.5px] font-extrabold cursor-pointer transition-colors ${
+                        className={`px-3 py-1 rounded-full text-[calc(11.5px*var(--dnp-scale,1.18))] font-extrabold cursor-pointer transition-colors ${
                           audioRate === rate
                             ? "bg-[#141414] text-white"
                             : "text-[#595959]"
@@ -1259,18 +1259,18 @@ export function DnpAppShell({
 
               {/* Bookmarked Stories */}
               <div>
-                <h3 className="text-[13px] font-extrabold uppercase tracking-wider text-[#595959] mb-2.5">
+                <h3 className="text-[calc(13px*var(--dnp-scale,1.18))] font-extrabold uppercase tracking-wider text-[#595959] mb-2.5">
                   Saved Briefs ({savedStories.length})
                 </h3>
                 {savedStories.length === 0 ? (
-                  <div className="rounded-2xl bg-white border border-[#ECECEC] p-6 text-center text-[13px] text-[#595959]">
+                  <div className="rounded-2xl bg-white border border-[#ECECEC] p-6 text-center text-[calc(13px*var(--dnp-scale,1.18))] text-[#595959]">
                     Tap <strong>Save</strong> on any 4-Pointer card to build your offline reading list.
                   </div>
                 ) : (
                   <div className="space-y-2.5">
                     {savedStories.map((st) => (
                       <div key={st.id} className="rounded-2xl bg-white border border-[#ECECEC] p-3.5">
-                        <div className="flex items-center justify-between text-[10.5px] font-extrabold mb-1">
+                        <div className="flex items-center justify-between text-[calc(10.5px*var(--dnp-scale,1.18))] font-extrabold mb-1">
                           <span className="text-[#E21B22] uppercase">{st.category}</span>
                           <button
                             type="button"
@@ -1280,10 +1280,10 @@ export function DnpAppShell({
                             Remove
                           </button>
                         </div>
-                        <div className="text-[14.5px] font-extrabold text-[#141414] leading-snug mb-1">
+                        <div className="text-[calc(14.5px*var(--dnp-scale,1.18))] font-extrabold text-[#141414] leading-snug mb-1">
                           {st.headline}
                         </div>
-                        <p className="text-[12.5px] text-[#404040] leading-relaxed">{st.signal}</p>
+                        <p className="text-[calc(12.5px*var(--dnp-scale,1.18))] text-[#404040] leading-relaxed">{st.signal}</p>
                       </div>
                     ))}
                   </div>
@@ -1295,7 +1295,7 @@ export function DnpAppShell({
                   href="https://www.dailynewspointers.in"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-[#1A1A1A] bg-white border border-[#E5E7EB] px-4 py-2 rounded-full hover:border-[#141414]"
+                  className="inline-flex items-center gap-1.5 text-[calc(12.5px*var(--dnp-scale,1.18))] font-bold text-[#1A1A1A] bg-white border border-[#E5E7EB] px-4 py-2 rounded-full hover:border-[#141414]"
                 >
                   Open Full Desktop Website
                   <ArrowUpRight className="w-3.5 h-3.5 text-[#E21B22]" />
@@ -1308,10 +1308,10 @@ export function DnpAppShell({
           {audioActive && audioQueue[audioIdx] && (
             <div className="absolute bottom-3 left-3 right-3 z-30 rounded-2xl bg-[#0B0F1A]/95 text-white border border-[#E21B22] px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-2.5 backdrop-blur-md">
               <div className="min-w-0 flex-1">
-                <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#FFD600]">
+                <div className="text-[calc(10px*var(--dnp-scale,1.18))] font-extrabold uppercase tracking-wider text-[#FFD600]">
                   CHAI &amp; COMMUTE BRIEF · {audioIdx + 1}/{audioQueue.length}
                 </div>
-                <div className="text-[12.5px] font-bold truncate">
+                <div className="text-[calc(12.5px*var(--dnp-scale,1.18))] font-bold truncate">
                   {audioQueue[audioIdx].headline}
                 </div>
               </div>
@@ -1319,7 +1319,7 @@ export function DnpAppShell({
                 <button
                   type="button"
                   onClick={cycleAudioRate}
-                  className="text-[10.5px] font-extrabold px-2 py-1 rounded bg-[#1E293B] text-[#FFD600] cursor-pointer"
+                  className="text-[calc(10.5px*var(--dnp-scale,1.18))] font-extrabold px-2 py-1 rounded bg-[#1E293B] text-[#FFD600] cursor-pointer"
                 >
                   {audioRate}x
                 </button>
@@ -1374,7 +1374,7 @@ export function DnpAppShell({
                 }`}
               >
                 <Icon className={`w-5 h-5 ${active ? "stroke-[2.5]" : "stroke-[2]"}`} />
-                <span className="text-[10.5px] font-extrabold mt-0.5">{label}</span>
+                <span className="text-[calc(10.5px*var(--dnp-scale,1.18))] font-extrabold mt-0.5">{label}</span>
               </button>
             );
           })}
@@ -1385,7 +1385,7 @@ export function DnpAppShell({
           <div className="absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-4 backdrop-blur-xs">
             <div className="w-full max-w-[380px] bg-white rounded-2xl overflow-hidden shadow-2xl">
               <div className="px-4 py-3 border-b border-[#ECECEC] flex items-center justify-between">
-                <span className="text-[13px] font-extrabold text-[#141414]">
+                <span className="text-[calc(13px*var(--dnp-scale,1.18))] font-extrabold text-[#141414]">
                   WhatsApp / Story Share Card
                 </span>
                 <button
@@ -1407,7 +1407,7 @@ export function DnpAppShell({
                 <button
                   type="button"
                   onClick={handleNativeShareCard}
-                  className="flex-1 bg-[#16A34A] hover:bg-[#15803D] text-white text-[13px] font-extrabold py-2.5 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 bg-[#16A34A] hover:bg-[#15803D] text-white text-[calc(13px*var(--dnp-scale,1.18))] font-extrabold py-2.5 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Share2 className="w-4 h-4" />
                   Share / Save PNG
@@ -1418,7 +1418,7 @@ export function DnpAppShell({
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="bg-[#0B0F1A] text-white text-[13px] font-extrabold px-4 py-2.5 rounded-xl"
+                  className="bg-[#0B0F1A] text-white text-[calc(13px*var(--dnp-scale,1.18))] font-extrabold px-4 py-2.5 rounded-xl"
                 >
                   WhatsApp Text
                 </a>
@@ -1435,8 +1435,8 @@ export function DnpAppShell({
                 <div className="flex items-center gap-2.5">
                   <img src="/icons/icon-192.png" alt="DNP App Icon" className="w-12 h-12 rounded-xl" />
                   <div>
-                    <div className="text-[16px] font-extrabold text-[#141414]">Install DNP App</div>
-                    <div className="text-[11.5px] font-semibold text-[#16A34A]">
+                    <div className="text-[calc(16px*var(--dnp-scale,1.18))] font-extrabold text-[#141414]">Install DNP App</div>
+                    <div className="text-[calc(11.5px*var(--dnp-scale,1.18))] font-semibold text-[#16A34A]">
                       100% Free · Full-Screen · Offline Ready
                     </div>
                   </div>
@@ -1450,7 +1450,7 @@ export function DnpAppShell({
                 </button>
               </div>
 
-              <div className="space-y-2.5 text-[13px] text-[#333]">
+              <div className="space-y-2.5 text-[calc(13px*var(--dnp-scale,1.18))] text-[#333]">
                 <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
                   <div className="font-extrabold text-[#141414] flex items-center gap-1.5 mb-1">
                     <Smartphone className="w-4 h-4 text-[#E21B22]" /> On Android (Chrome)
@@ -1468,7 +1468,7 @@ export function DnpAppShell({
               <button
                 type="button"
                 onClick={() => setShowInstallModal(false)}
-                className="w-full bg-[#0B0F1A] text-white text-[13px] font-extrabold py-2.5 rounded-xl cursor-pointer"
+                className="w-full bg-[#0B0F1A] text-white text-[calc(13px*var(--dnp-scale,1.18))] font-extrabold py-2.5 rounded-xl cursor-pointer"
               >
                 Got It!
               </button>
