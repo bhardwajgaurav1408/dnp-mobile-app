@@ -50,6 +50,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const oneSignalAppId = process.env.NEXT_PUBLIC_ONESIGNAL_APP_ID || "";
+  const oneSignalSafariWebId = process.env.NEXT_PUBLIC_ONESIGNAL_SAFARI_WEB_ID || "";
 
   return (
     <html
@@ -70,6 +71,7 @@ export default function RootLayout({
                 OneSignalDeferred.push(async function(OneSignal) {
                   await OneSignal.init({
                     appId: ${JSON.stringify(oneSignalAppId)},
+                    ${oneSignalSafariWebId ? `safari_web_id: ${JSON.stringify(oneSignalSafariWebId)},` : ""}
                     notifyButton: { enable: false },
                     allowLocalhostAsSecureOrigin: true,
                   });
