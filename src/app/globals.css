@@ -43,13 +43,13 @@ body {
 
 /* Reading Preferences: Proportional Font Scale */
 [data-dnp-font="sm"] {
-  --dnp-scale: 1.05;
+  --dnp-scale: 0.95;
 }
 [data-dnp-font="md"] {
-  --dnp-scale: 1.18;
+  --dnp-scale: 1.08;
 }
 [data-dnp-font="lg"] {
-  --dnp-scale: 1.32;
+  --dnp-scale: 1.18;
 }
 
 /* Reading Preferences: Dark (Night Mode) */

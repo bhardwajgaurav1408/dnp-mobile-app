@@ -16,6 +16,8 @@ import {
   Pause,
   Play,
   PlayCircle,
+  RefreshCw,
+  Settings,
   Share2,
   SkipForward,
   Smartphone,
@@ -464,6 +466,32 @@ export function DnpAppShell({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {/* Refresh Latest News */}
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              title="Refresh Latest News"
+              aria-label="Refresh Latest News"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#1E293B] border border-[#334155] text-white hover:bg-[#334155] transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+            </button>
+
+            {/* Quick Settings Shortcut */}
+            <button
+              type="button"
+              onClick={() => setActiveTab("saved")}
+              title="Settings & Profile"
+              aria-label="Settings & Profile"
+              className={`inline-flex items-center justify-center w-7 h-7 rounded-full border transition-colors cursor-pointer ${
+                activeTab === "saved"
+                  ? "bg-[#E21B22] border-[#E21B22] text-white"
+                  : "bg-[#1E293B] border-[#334155] text-white hover:bg-[#334155]"
+              }`}
+            >
+              <Settings className="w-3.5 h-3.5" />
+            </button>
+
             {/* Daily Streak Flame Pill */}
             <button
               type="button"
@@ -1360,7 +1388,7 @@ export function DnpAppShell({
               { id: "feed", label: "My Beats", Icon: Newspaper },
               { id: "watch", label: "Watch", Icon: PlayCircle },
               { id: "quiz", label: "Quiz", Icon: Trophy },
-              { id: "saved", label: "Saved", Icon: Bookmark },
+              { id: "saved", label: "Settings", Icon: Settings },
             ] as const
           ).map(({ id, label, Icon }) => {
             const active = activeTab === id;
