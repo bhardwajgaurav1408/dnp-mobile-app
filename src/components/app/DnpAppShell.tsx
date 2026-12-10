@@ -109,7 +109,8 @@ export function DnpAppShell({
   const [pushStatus, setPushStatus] = useState<"default" | "granted" | "denied" | "unsupported">("default");
   const [pushBusy, setPushBusy] = useState(false);
   const [fontScale, setFontScale] = useState<"sm" | "md" | "lg">("md");
-  const [themeMode, setThemeMode] = useState<"light" | "dark">("light");
+  const [themeMode, setThemeMode] = useState<"light" | "dark" | "system">("system");
+  const [systemPrefersDark, setSystemPrefersDark] = useState(false);
 
   // PWA Install state
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -223,7 +224,7 @@ export function DnpAppShell({
         if (savedPrefs.fontScale === "sm" || savedPrefs.fontScale === "md" || savedPrefs.fontScale === "lg") {
           setFontScale(savedPrefs.fontScale);
         }
-        if (savedPrefs.themeMode === "light" || savedPrefs.themeMode === "dark") {
+        if (savedPrefs.themeMode === "light" || savedPrefs.themeMode === "dark" || savedPrefs.themeMode === "system") {
           setThemeMode(savedPrefs.themeMode);
         }
         if (savedPrefs.audioRate === 1 || savedPrefs.audioRate === 1.25) {
@@ -247,7 +248,13 @@ export function DnpAppShell({
       // Ignore storage errors
     }
 
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    setSystemPrefersDark(mq.matches);
+    const onThemeChange = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches);
+    mq.addEventListener("change", onThemeChange);
+
     return () => {
+      mq.removeEventListener("change", onThemeChange);
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onInstalled);
       window.removeEventListener("online", onOnline);
@@ -443,7 +450,7 @@ export function DnpAppShell({
       {/* Sleek Mobile App Container (full-width on phones, centered app frame on desktop) */}
       <div
         data-dnp-font={fontScale}
-        data-dnp-theme={themeMode}
+        data-dnp-theme={themeMode === "system" ? (systemPrefersDark ? "dark" : "light") : themeMode}
         className="w-full max-w-[460px] h-dvh bg-white flex flex-col relative shadow-2xl overflow-hidden border-x border-[#E5E7EB]"
       >
         {/* 1. COMPACT APP HEADER */}
@@ -1228,6 +1235,7 @@ export function DnpAppShell({
                       [
                         { id: "light", label: "Light" },
                         { id: "dark", label: "Dark" },
+                        { id: "system", label: "System" },
                       ] as const
                     ).map((opt) => (
                       <button
