@@ -106,6 +106,8 @@ export function DnpAppShell({
   const [draftCity, setDraftCity] = useState<string>("New Delhi");
   const [pushStatus, setPushStatus] = useState<"default" | "granted" | "denied" | "unsupported">("default");
   const [pushBusy, setPushBusy] = useState(false);
+  const [fontScale, setFontScale] = useState<"sm" | "md" | "lg">("md");
+  const [themeMode, setThemeMode] = useState<"light" | "dark">("light");
 
   // PWA Install state
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -211,6 +213,20 @@ export function DnpAppShell({
         if (typeof savedProfile.city === "string") {
           setReaderCity(savedProfile.city);
           setDraftCity(savedProfile.city);
+        }
+      }
+
+      const savedPrefs = JSON.parse(localStorage.getItem("dnp_reading_prefs") || "null");
+      if (savedPrefs && typeof savedPrefs === "object") {
+        if (savedPrefs.fontScale === "sm" || savedPrefs.fontScale === "md" || savedPrefs.fontScale === "lg") {
+          setFontScale(savedPrefs.fontScale);
+        }
+        if (savedPrefs.themeMode === "light" || savedPrefs.themeMode === "dark") {
+          setThemeMode(savedPrefs.themeMode);
+        }
+        if (savedPrefs.audioRate === 1 || savedPrefs.audioRate === 1.25) {
+          setAudioRate(savedPrefs.audioRate);
+          audioRateRef.current = savedPrefs.audioRate;
         }
       }
 
@@ -423,7 +439,11 @@ export function DnpAppShell({
   return (
     <div className="min-h-dvh bg-[#F3F4F6] flex justify-center font-sans">
       {/* Sleek Mobile App Container (full-width on phones, centered app frame on desktop) */}
-      <div className="w-full max-w-[460px] h-dvh bg-white flex flex-col relative shadow-2xl overflow-hidden border-x border-[#E5E7EB]">
+      <div
+        data-dnp-font={fontScale}
+        data-dnp-theme={themeMode}
+        className="w-full max-w-[460px] h-dvh bg-white flex flex-col relative shadow-2xl overflow-hidden border-x border-[#E5E7EB]"
+      >
         {/* 1. COMPACT APP HEADER */}
         <header className="shrink-0 bg-[#0B0F1A] text-white px-4 py-2.5 flex items-center justify-between gap-2 z-30 border-b-2 border-[#E21B22]">
           <div className="flex items-center gap-2 min-w-0">
@@ -1129,6 +1149,112 @@ export function DnpAppShell({
                 >
                   {pushStatus === "granted" ? "Enabled" : pushBusy ? "..." : "Enable"}
                 </button>
+              </div>
+
+              {/* Reading Preferences (Font Size, Theme, Audio Speed) */}
+              <div className="rounded-2xl bg-white border border-[#ECECEC] p-4 space-y-3">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#E21B22]">
+                  READING PREFERENCES
+                </div>
+
+                {/* Font Size */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12.5px] font-bold text-[#141414]">Text Size</span>
+                  <div className="inline-flex rounded-full bg-[#F4F5F7] p-0.5">
+                    {(
+                      [
+                        { id: "sm", label: "Small" },
+                        { id: "md", label: "Medium" },
+                        { id: "lg", label: "Large" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setFontScale(opt.id);
+                          try {
+                            localStorage.setItem(
+                              "dnp_reading_prefs",
+                              JSON.stringify({ fontScale: opt.id, themeMode, audioRate })
+                            );
+                          } catch {}
+                        }}
+                        className={`px-3 py-1 rounded-full text-[11.5px] font-extrabold cursor-pointer transition-colors ${
+                          fontScale === opt.id
+                            ? "bg-[#141414] text-white"
+                            : "text-[#595959]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Theme */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12.5px] font-bold text-[#141414]">Theme</span>
+                  <div className="inline-flex rounded-full bg-[#F4F5F7] p-0.5">
+                    {(
+                      [
+                        { id: "light", label: "Light" },
+                        { id: "dark", label: "Dark" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setThemeMode(opt.id);
+                          try {
+                            localStorage.setItem(
+                              "dnp_reading_prefs",
+                              JSON.stringify({ fontScale, themeMode: opt.id, audioRate })
+                            );
+                          } catch {}
+                        }}
+                        className={`px-3 py-1 rounded-full text-[11.5px] font-extrabold cursor-pointer transition-colors ${
+                          themeMode === opt.id
+                            ? "bg-[#141414] text-white"
+                            : "text-[#595959]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Audio Brief Speed */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12.5px] font-bold text-[#141414]">Audio Speed</span>
+                  <div className="inline-flex rounded-full bg-[#F4F5F7] p-0.5">
+                    {([1, 1.25] as const).map((rate) => (
+                      <button
+                        key={rate}
+                        type="button"
+                        onClick={() => {
+                          setAudioRate(rate);
+                          audioRateRef.current = rate;
+                          try {
+                            localStorage.setItem(
+                              "dnp_reading_prefs",
+                              JSON.stringify({ fontScale, themeMode, audioRate: rate })
+                            );
+                          } catch {}
+                        }}
+                        className={`px-3 py-1 rounded-full text-[11.5px] font-extrabold cursor-pointer transition-colors ${
+                          audioRate === rate
+                            ? "bg-[#141414] text-white"
+                            : "text-[#595959]"
+                        }`}
+                      >
+                        {rate}x
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
 
               {/* Bookmarked Stories */}

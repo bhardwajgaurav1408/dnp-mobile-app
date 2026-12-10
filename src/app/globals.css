@@ -40,3 +40,22 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Reading Preferences: Font Size */
+[data-dnp-font="sm"] {
+  font-size: 92%;
+}
+[data-dnp-font="lg"] {
+  font-size: 112%;
+}
+
+/* Reading Preferences: Dark (Night Mode) */
+[data-dnp-theme="dark"] {
+  filter: invert(0.92) hue-rotate(180deg);
+}
+[data-dnp-theme="dark"] img,
+[data-dnp-theme="dark"] iframe,
+[data-dnp-theme="dark"] video,
+[data-dnp-theme="dark"] canvas {
+  filter: invert(1) hue-rotate(180deg);
+}
