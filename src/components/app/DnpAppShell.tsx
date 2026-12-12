@@ -382,7 +382,7 @@ export function DnpAppShell({
     } catch {
       // Fallback WhatsApp text share
       const msg = encodeURIComponent(
-        `${story.headline}\n\n01 / Signal: ${story.signal}\n\nRead in 45s on Daily News Pointers: https://www.dailynewspointers.in/app`
+        `${story.headline}\n\n01 / Signal: ${story.signal}\n\nRead in 45s on Daily News Pointers: https://app.dailynewspointers.in`
       );
       window.open(`https://wa.me/?text=${msg}`, "_blank", "noopener,noreferrer");
     } finally {
@@ -958,7 +958,7 @@ export function DnpAppShell({
                   </p>
                   <a
                     href={`https://wa.me/?text=${encodeURIComponent(
-                      `🔥 I scored ${quizScore}/${dailyQuiz.length} on today's Daily News Pointers 30-Second News Quiz (${streakDays}-day streak)! Try it free: https://www.dailynewspointers.in/app`
+                      `🔥 I scored ${quizScore}/${dailyQuiz.length} on today's Daily News Pointers 30-Second News Quiz (${streakDays}-day streak)! Try it free: https://app.dailynewspointers.in`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -1450,7 +1450,7 @@ export function DnpAppShell({
                 </button>
                 <a
                   href={`https://wa.me/?text=${encodeURIComponent(
-                    `${shareModal.story.headline}\n\n01 / Signal: ${shareModal.story.signal}\n\nRead in 45s on Daily News Pointers: https://www.dailynewspointers.in/app`
+                    `${shareModal.story.headline}\n\n01 / Signal: ${shareModal.story.signal}\n\nRead in 45s on Daily News Pointers: https://app.dailynewspointers.in`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
