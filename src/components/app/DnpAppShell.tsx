@@ -30,6 +30,7 @@ import { ALL_CATEGORIES, Category, DecodedStory, Edition } from "@/lib/types";
 import { MarketFeed } from "@/lib/markets";
 import { CityWeather } from "@/lib/weather";
 import { MarketTicker } from "@/components/MarketTicker";
+import { ChannelVideo, FALLBACK_VIDEOS } from "@/lib/youtube";
 import { FeaturedVideo } from "@/components/NewsroomClient";
 import { buildDailyQuiz } from "./quizGenerator";
 import { generateWhatsAppShareCard } from "./shareCardCanvas";
@@ -46,33 +47,11 @@ interface DnpAppShellProps {
   initialMarketFeed: MarketFeed;
   initialWeather: CityWeather[];
   featuredVideo?: FeaturedVideo | null;
+  initialVideos?: ChannelVideo[];
   istDateKey: string;
   istDateLabel: string;
 }
 
-const YOUTUBE_VIDEOS = [
-  {
-    id: "Xsdj91yEbrw",
-    type: "explainer" as const,
-    title: "PM Modi's 8-Day Tour: Why Czechia, Canada, US & Belgium Matter Now",
-    duration: "2:06",
-    tag: "GLOBAL MISSION · 4-POINTER DECODE",
-  },
-  {
-    id: "MCZd3ugb4R4",
-    type: "explainer" as const,
-    title: "RBI's Digital Payment Shield: Cyber Fraud, UPI & Cross-Border Rails",
-    duration: "2:16",
-    tag: "ECONOMY & UPI · 4-POINTER DECODE",
-  },
-  {
-    id: "jYUdtVXrqkc",
-    type: "short" as const,
-    title: "PM Modi's 8-Day Tour: 4 Nations, 3 Big Deals for India! #Shorts",
-    duration: "0:50",
-    tag: "60s SHORT",
-  },
-];
 
 function timeAgo(iso: string): string {
   const diff = Date.now() - Date.parse(iso);
@@ -88,9 +67,11 @@ export function DnpAppShell({
   initialEditions,
   initialMarketFeed,
   initialWeather,
+  initialVideos,
   istDateKey,
   istDateLabel,
 }: DnpAppShellProps) {
+  const watchVideos = initialVideos && initialVideos.length > 0 ? initialVideos : FALLBACK_VIDEOS;
   const [activeTab, setActiveTab] = useState<AppTab>("swipe");
   const [swipeIndex, setSwipeIndex] = useState(0);
   const swipeContainerRef = useRef<HTMLDivElement | null>(null);
@@ -844,14 +825,16 @@ export function DnpAppShell({
                 </a>
               </div>
 
-              {YOUTUBE_VIDEOS.map((vid) => (
+              {watchVideos.map((vid) => (
                 <div
                   key={vid.id}
                   className="rounded-2xl bg-[#141A29] border border-[#242D40] overflow-hidden"
                 >
                   <div className="px-3.5 py-2 flex items-center justify-between text-[calc(10.5px*var(--dnp-scale,1.18))] font-extrabold tracking-wider">
                     <span className="text-[#FFD600]">{vid.tag}</span>
-                    <span className="text-[#94A3B8]">{vid.duration}</span>
+                    <span className="text-[#94A3B8]">
+                      {vid.publishedAt ? timeAgo(vid.publishedAt) : vid.duration}
+                    </span>
                   </div>
                   <div className={`relative w-full bg-black ${vid.type === "short" ? "aspect-[9/14]" : "aspect-video"}`}>
                     <iframe
