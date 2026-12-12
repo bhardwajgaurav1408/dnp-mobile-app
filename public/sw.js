@@ -18,8 +18,8 @@ const STATIC_ASSETS = [
   "/icons/apple-touch-icon.png",
 ];
 
-// Live feeds on the main website. The app reads them on the server today,
-// but cache them too in case the browser calls them directly.
+// Live feeds on the main website (and this app's own /api/editions, used by
+// the "Try again" button), cached in case the browser calls them directly.
 const FEED_HOSTS = ["www.dailynewspointers.in", "dailynewspointers.in"];
 const FEED_PATHS = ["/api/editions", "/api/markets"];
 
@@ -46,7 +46,8 @@ self.addEventListener("activate", (event) => {
 });
 
 function isFeed(url) {
-  return FEED_HOSTS.includes(url.hostname) && FEED_PATHS.some((p) => url.pathname.startsWith(p));
+  const host = url.origin === self.location.origin || FEED_HOSTS.includes(url.hostname);
+  return host && FEED_PATHS.some((p) => url.pathname.startsWith(p));
 }
 
 async function trimCache(name, max) {
