@@ -73,6 +73,8 @@ export function DnpAppShell({
 }: DnpAppShellProps) {
   const watchVideos = initialVideos && initialVideos.length > 0 ? initialVideos : FALLBACK_VIDEOS;
   const [activeTab, setActiveTab] = useState<AppTab>("swipe");
+  const [editions, setEditions] = useState<Edition[]>(initialEditions);
+  const [newsRetryState, setNewsRetryState] = useState<"idle" | "loading" | "failed">("idle");
   const [swipeIndex, setSwipeIndex] = useState(0);
   const swipeContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -121,7 +123,7 @@ export function DnpAppShell({
   const allStories = useMemo(() => {
     const seen = new Set<string>();
     const list: DecodedStory[] = [];
-    for (const ed of initialEditions) {
+    for (const ed of editions) {
       for (const st of ed.stories) {
         const key = st.headline.toLowerCase().trim();
         if (seen.has(key)) continue;
@@ -130,7 +132,55 @@ export function DnpAppShell({
       }
     }
     return list;
-  }, [initialEditions]);
+  }, [editions]);
+
+  // Reload the news feed when the first load came back empty (API down / no network)
+  const retryNewsLoad = async () => {
+    if (newsRetryState === "loading") return;
+    setNewsRetryState("loading");
+    try {
+      const res = await fetch("/api/editions", { cache: "no-store" });
+      const data = (await res.json()) as { editions?: Edition[] };
+      const fresh = Array.isArray(data.editions) ? data.editions : [];
+      if (fresh.some((ed) => (ed.stories ?? []).length > 0)) {
+        setEditions(fresh);
+        setSwipeIndex(0);
+        setNewsRetryState("idle");
+        return;
+      }
+    } catch {
+      // fall through to failed state
+    }
+    setNewsRetryState("failed");
+  };
+
+  const newsLoadError = (
+    <div
+      role="alert"
+      className="h-full flex flex-col items-center justify-center text-center px-8 py-12 bg-white"
+    >
+      <div className="w-14 h-14 rounded-full bg-[#FEE2E2] flex items-center justify-center mb-4">
+        <Newspaper className="w-7 h-7 text-[#E21B22]" />
+      </div>
+      <h2 className="text-[calc(18px*var(--dnp-scale,1.18))] font-extrabold text-[#1A1A1A]">
+        We couldn&apos;t load today&apos;s news
+      </h2>
+      <p className="mt-2 text-[calc(13px*var(--dnp-scale,1.18))] text-[#555] leading-snug max-w-[280px]">
+        {newsRetryState === "failed"
+          ? "Still no luck. Please check your internet connection and try again in a moment."
+          : "Something went wrong while fetching the latest 4-Pointer briefs. Please try again."}
+      </p>
+      <button
+        type="button"
+        onClick={retryNewsLoad}
+        disabled={newsRetryState === "loading"}
+        className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#E21B22] text-white font-extrabold text-[calc(13px*var(--dnp-scale,1.18))] disabled:opacity-60 cursor-pointer"
+      >
+        <RefreshCw className={`w-4 h-4 ${newsRetryState === "loading" ? "animate-spin" : ""}`} />
+        {newsRetryState === "loading" ? "Loading…" : "Try again"}
+      </button>
+    </div>
+  );
 
   const swipeStories = useMemo(() => allStories.slice(0, 20), [allStories]);
   const audioQueue = useMemo(() => allStories.slice(0, 5), [allStories]);
@@ -531,7 +581,8 @@ export function DnpAppShell({
         {/* 2. MAIN APP VIEWPORT */}
         <main className="flex-1 min-h-0 relative overflow-hidden">
           {/* TAB 1: INSHORTS-STYLE 4-POINTER SWIPE DECK */}
-          {activeTab === "swipe" && (
+          {activeTab === "swipe" && swipeStories.length === 0 && newsLoadError}
+          {activeTab === "swipe" && swipeStories.length > 0 && (
             <div className="h-full relative">
               {/* Top Swipe Progress Bar */}
               <div className="absolute top-0 left-0 right-0 h-1 bg-[#E5E7EB] z-20">
@@ -752,6 +803,7 @@ export function DnpAppShell({
               </div>
 
               {/* Story List */}
+              {allStories.length === 0 && <div className="h-[420px]">{newsLoadError}</div>}
               <div className="p-4 space-y-4">
                 {feedStories.map((story) => {
                   const isSaved = savedIds.includes(story.id);
