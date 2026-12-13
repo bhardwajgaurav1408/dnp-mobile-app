@@ -56,6 +56,8 @@ body {
 [data-dnp-theme="dark"] {
   filter: invert(0.92) hue-rotate(180deg);
 }
+/* Bars that are already dark keep their own colours in night mode */
+[data-dnp-theme="dark"] .dnp-keep,
 [data-dnp-theme="dark"] img,
 [data-dnp-theme="dark"] iframe,
 [data-dnp-theme="dark"] video,

@@ -78,6 +78,28 @@ export function DnpAppShell({
   const [swipeIndex, setSwipeIndex] = useState(0);
   const swipeContainerRef = useRef<HTMLDivElement | null>(null);
 
+  // Immersive reading: on the Swipe tab the top and bottom bars stay hidden until a tap
+  const [barsShown, setBarsShown] = useState(false);
+  const [barsTouch, setBarsTouch] = useState(0);
+  const [navHeight, setNavHeight] = useState(64);
+  const navRef = useRef<HTMLElement | null>(null);
+  const immersive = activeTab === "swipe";
+  const barsVisible = !immersive || barsShown;
+
+  useEffect(() => {
+    if (!barsShown) return;
+    const t = setTimeout(() => setBarsShown(false), 5000);
+    return () => clearTimeout(t);
+  }, [barsShown, barsTouch]);
+
+  const keepBars = () => setBarsTouch((n) => n + 1);
+
+  const handleReaderTap = (e: React.MouseEvent) => {
+    if (!immersive) return;
+    if ((e.target as HTMLElement).closest("button, a")) keepBars();
+    else setBarsShown((v) => !v);
+  };
+
   // Persistent user state (Saved, My Beats, Daily Streak, Read Counter, Quiz, Local Profile)
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [myBeats, setMyBeats] = useState<Category[]>([]);
@@ -126,8 +148,9 @@ export function DnpAppShell({
     for (const ed of editions) {
       for (const st of ed.stories) {
         const key = st.headline.toLowerCase().trim();
-        if (seen.has(key)) continue;
+        if (seen.has(key) || seen.has(st.id)) continue;
         seen.add(key);
+        seen.add(st.id);
         list.push(st);
       }
     }
@@ -195,6 +218,33 @@ export function DnpAppShell({
     () => allStories.filter((s) => savedIds.includes(s.id)),
     [allStories, savedIds]
   );
+
+  // Shrink a card's text only as much as needed so the whole brief fits on one screen
+  useEffect(() => {
+    const deck = swipeContainerRef.current;
+    if (activeTab !== "swipe" || !deck) return;
+    const fit = () => {
+      const nav = navRef.current?.offsetHeight ?? 64;
+      setNavHeight(nav);
+      const base = parseFloat(getComputedStyle(deck).getPropertyValue("--dnp-scale")) || 1.08;
+      deck.querySelectorAll<HTMLElement>("[data-card]").forEach((card) => {
+        const body = card.querySelector<HTMLElement>("[data-card-body]");
+        if (!body) return;
+        const room = deck.clientHeight - 72; // bars are hidden while reading; 72 = smallest photo
+        let scale = base;
+        body.style.setProperty("--card-scale", String(scale));
+        while (body.offsetHeight > room && scale > 0.88) {
+          scale -= 0.02;
+          body.style.setProperty("--card-scale", scale.toFixed(2));
+        }
+      });
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(deck);
+    document.fonts?.ready.then(fit);
+    return () => ro.disconnect();
+  }, [activeTab, fontScale, swipeStories]);
 
   // Register Service Worker, Offline listeners, PWA install prompt, and localStorage state
   useEffect(() => {
@@ -450,6 +500,7 @@ export function DnpAppShell({
     const idx = Math.round(el.scrollTop / el.clientHeight);
     if (idx !== swipeIndex && idx >= 0 && idx < swipeStories.length) {
       setSwipeIndex(idx);
+      setBarsShown(false);
     }
   };
 
@@ -485,22 +536,21 @@ export function DnpAppShell({
         className="w-full max-w-[460px] h-dvh bg-white flex flex-col relative shadow-2xl overflow-hidden border-x border-[#E5E7EB]"
       >
         {/* 1. COMPACT APP HEADER */}
-        <header className="shrink-0 bg-[#0B0F1A] text-white px-4 py-2.5 flex items-center justify-between gap-2 z-30 border-b-2 border-[#E21B22]">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#E21B22] animate-pulse shrink-0" />
-            <div className="leading-none">
-              <div className="text-[calc(16px*var(--dnp-scale,1.18))] font-extrabold tracking-tight flex items-center gap-1.5">
-                <span>
-                  DNP<span className="text-[#E21B22]">.</span>
-                </span>
-                <span className="text-[calc(12px*var(--dnp-scale,1.18))] font-bold text-[#FF6B70] font-hindi">
-                  डेली न्यूज़ पॉइंटर्स
-                </span>
-              </div>
-              <div className="text-[calc(10px*var(--dnp-scale,1.18))] text-[#94A3B8] font-semibold mt-0.5">
-                THE 4-POINTER APP · {istDateLabel}
-              </div>
+        <header
+          onClick={keepBars}
+          inert={!barsVisible}
+          className={`dnp-keep bg-[#0B0F1A] text-white px-3 py-2 flex items-center justify-between gap-2 z-30 border-b-2 border-[#E21B22] transition-transform duration-300 ${
+            immersive ? "absolute top-0 left-0 right-0" : "shrink-0"
+          } ${barsVisible ? "translate-y-0" : "-translate-y-full"}`}
+        >
+          <div className="leading-tight min-w-0 whitespace-nowrap">
+            <div className="flex items-baseline gap-2">
+              <span className="text-[19px] font-extrabold tracking-tight">
+                DNP<span className="text-[#E21B22]">.</span>
+              </span>
+              <span className="text-[11px] text-[#94A3B8] font-semibold">{istDateLabel}</span>
             </div>
+            <div className="text-[12px] font-bold text-[#FF6B70] font-hindi">डेली न्यूज़ पॉइंटर्स</div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -510,24 +560,9 @@ export function DnpAppShell({
               onClick={() => window.location.reload()}
               title="Refresh Latest News"
               aria-label="Refresh Latest News"
-              className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#1E293B] border border-[#334155] text-white hover:bg-[#334155] transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#1E293B] text-white hover:bg-[#334155] transition-colors cursor-pointer"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-            </button>
-
-            {/* Quick Settings Shortcut */}
-            <button
-              type="button"
-              onClick={() => setActiveTab("saved")}
-              title="Settings & Profile"
-              aria-label="Settings & Profile"
-              className={`inline-flex items-center justify-center w-7 h-7 rounded-full border transition-colors cursor-pointer ${
-                activeTab === "saved"
-                  ? "bg-[#E21B22] border-[#E21B22] text-white"
-                  : "bg-[#1E293B] border-[#334155] text-white hover:bg-[#334155]"
-              }`}
-            >
-              <Settings className="w-3.5 h-3.5" />
+              <RefreshCw className="w-4 h-4" />
             </button>
 
             {/* Daily Streak Flame Pill */}
@@ -535,9 +570,9 @@ export function DnpAppShell({
               type="button"
               onClick={() => setActiveTab("quiz")}
               title="Daily Reading Streak"
-              className="inline-flex items-center gap-1 bg-[#1E293B] border border-[#334155] text-[#FFD600] px-2 py-1 rounded-full text-[calc(11px*var(--dnp-scale,1.18))] font-extrabold cursor-pointer"
+              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-full bg-[#1E293B] text-[#FFD600] text-[12px] font-extrabold cursor-pointer"
             >
-              <Flame className="w-3.5 h-3.5 fill-[#FF6B00] text-[#FF6B00]" />
+              <Flame className="w-4 h-4 fill-[#FF6B00] text-[#FF6B00]" />
               {streakDays}d
             </button>
 
@@ -546,14 +581,12 @@ export function DnpAppShell({
               type="button"
               onClick={toggleAudioPlay}
               title="Listen to Today's Top 5 Briefs"
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[calc(11px*var(--dnp-scale,1.18))] font-extrabold transition-colors cursor-pointer ${
-                audioPlaying
-                  ? "bg-[#E21B22] text-white"
-                  : "bg-[#1E293B] text-white hover:bg-[#334155]"
+              aria-label="Listen to today's top 5 briefs"
+              className={`inline-flex items-center justify-center w-8 h-8 rounded-full text-white transition-colors cursor-pointer ${
+                audioPlaying ? "bg-[#E21B22]" : "bg-[#1E293B] hover:bg-[#334155]"
               }`}
             >
-              <Headphones className="w-3.5 h-3.5" />
-              {audioPlaying ? "On" : "Audio"}
+              <Headphones className="w-4 h-4" />
             </button>
 
             {/* Install App CTA */}
@@ -561,9 +594,9 @@ export function DnpAppShell({
               <button
                 type="button"
                 onClick={handleInstallClick}
-                className="inline-flex items-center gap-1 bg-[#E21B22] hover:bg-[#C8161D] text-white px-2.5 py-1 rounded-full text-[calc(11px*var(--dnp-scale,1.18))] font-extrabold cursor-pointer"
+                className="inline-flex items-center gap-1 h-8 px-3 rounded-full bg-[#E21B22] hover:bg-[#C8161D] text-white text-[12px] font-extrabold cursor-pointer"
               >
-                <Download className="w-3 h-3" />
+                <Download className="w-3.5 h-3.5" />
                 Install
               </button>
             )}
@@ -579,7 +612,7 @@ export function DnpAppShell({
         )}
 
         {/* 2. MAIN APP VIEWPORT */}
-        <main className="flex-1 min-h-0 relative overflow-hidden">
+        <main onClick={handleReaderTap} className="flex-1 min-h-0 relative overflow-hidden">
           {/* TAB 1: INSHORTS-STYLE 4-POINTER SWIPE DECK */}
           {activeTab === "swipe" && swipeStories.length === 0 && newsLoadError}
           {activeTab === "swipe" && swipeStories.length > 0 && (
@@ -604,16 +637,17 @@ export function DnpAppShell({
                   return (
                     <section
                       key={story.id}
-                      className="h-full snap-start snap-always flex flex-col justify-between bg-white overflow-y-auto"
+                      data-card
+                      className="h-full snap-start snap-always relative bg-white overflow-hidden"
                     >
-                      <div>
-                        {/* Clean 16:9 Top Image */}
-                        <div className="relative w-full aspect-[16/9] bg-[#111827] shrink-0 overflow-hidden">
+                      <div className="h-full flex flex-col overflow-y-auto no-scrollbar">
+                        {/* Photo takes whatever height the text leaves free */}
+                        <div className="relative w-full flex-1 min-h-[72px] bg-[#111827] overflow-hidden">
                           {story.media?.url && (
                             <img
                               src={story.media.url}
                               alt={story.headline}
-                              className="w-full h-full object-cover object-top"
+                              className="absolute inset-0 w-full h-full object-cover object-top"
                             />
                           )}
                           <div className="absolute top-3 left-3 flex items-center gap-1.5">
@@ -632,65 +666,55 @@ export function DnpAppShell({
                         </div>
 
                         {/* Crisp 4-Pointer Body */}
-                        <div className="px-4 pt-3.5 pb-2 space-y-2.5">
-                          <div className="flex items-center justify-between text-[calc(11px*var(--dnp-scale,1.18))] text-[#595959] font-semibold">
+                        <div data-card-body className="shrink-0 px-4 pt-3 pb-3 space-y-3">
+                          <div className="flex items-center justify-between text-[calc(11px*var(--card-scale,1.08))] text-[#595959] font-semibold">
                             <span>{story.readTimeSec}s 4-Pointer Read</span>
                             <span suppressHydrationWarning>{timeAgo(story.publishedAt)}</span>
                           </div>
 
-                          <h1 className="text-[calc(20px*var(--dnp-scale,1.18))] leading-[1.24] font-extrabold text-[#141414] tracking-[-0.015em]">
+                          <h1 className="text-[calc(19px*var(--card-scale,1.08))] leading-[1.34] font-extrabold text-[#141414]">
                             {story.headline}
                           </h1>
 
                           {/* 01 / THE SIGNAL */}
-                          <div className="border-l-[3px] border-[#E21B22] bg-[#FAFAFA] rounded-r-lg px-3 py-2">
-                            <div className="text-[calc(10px*var(--dnp-scale,1.18))] font-extrabold tracking-wider uppercase text-[#E21B22] mb-0.5">
-                              01 / The Signal
-                            </div>
-                            <p className="text-[calc(13.5px*var(--dnp-scale,1.18))] leading-[1.45] font-semibold text-[#1A1A1A]">
-                              {story.signal}
-                            </p>
+                          <div className="border-l-[3px] border-[#E21B22] bg-[#F6F6F6] rounded-r-lg px-3 py-2">
+                            <div className="text-[calc(10.5px*var(--card-scale,1.08))] font-extrabold tracking-wider uppercase text-[#E21B22] mb-1">01 / The Signal</div>
+                            <p className="text-[calc(13.5px*var(--card-scale,1.08))] leading-[1.62] tracking-[0.01em] text-[#1F1F1F] font-semibold">{story.signal}</p>
                           </div>
 
-                          {/* 02 / THE DECODE (Crisp top 2 points for 45s mobile screen) */}
-                          <div className="space-y-1.5">
-                            <div className="text-[calc(10px*var(--dnp-scale,1.18))] font-extrabold tracking-wider uppercase text-[#595959]">
-                              02 / The Decode
-                            </div>
+                          {/* 02 / THE DECODE (top 2 points) */}
+                          <div className="space-y-2">
+                            <div className="text-[calc(10.5px*var(--card-scale,1.08))] font-extrabold tracking-wider uppercase text-[#595959]">02 / The Decode</div>
                             {story.decodePoints.slice(0, 2).map((pt, i) => (
-                              <div key={i} className="flex items-start gap-2 text-[calc(13px*var(--dnp-scale,1.18))] leading-[1.45] text-[#333333]">
-                                <span className="text-[calc(11px*var(--dnp-scale,1.18))] font-extrabold text-[#E21B22] mt-0.5 shrink-0">
-                                  0{i + 1}
-                                </span>
+                              <div key={i} className="flex items-start gap-2.5 text-[calc(13.5px*var(--card-scale,1.08))] leading-[1.62] tracking-[0.01em] text-[#1F1F1F]">
+                                <span className="font-extrabold text-[#E21B22] shrink-0">0{i + 1}</span>
                                 <span>{pt}</span>
                               </div>
                             ))}
                           </div>
 
-                          {/* 03 / INDIA LENS & 04 / WHAT NEXT */}
-                          <div className="grid grid-cols-2 gap-2 pt-0.5">
-                            <div className="bg-[#F6F6F6] rounded-lg p-2.5">
-                              <div className="text-[calc(9.5px*var(--dnp-scale,1.18))] font-extrabold uppercase tracking-wider text-[#141414] mb-0.5">
-                                03 / India Lens
-                              </div>
-                              <p className="text-[calc(12px*var(--dnp-scale,1.18))] leading-[1.38] text-[#404040] line-clamp-3">
-                                {story.whyItMatters}
-                              </p>
-                            </div>
-                            <div className="bg-[#F6F6F6] rounded-lg p-2.5">
-                              <div className="text-[calc(9.5px*var(--dnp-scale,1.18))] font-extrabold uppercase tracking-wider text-[#141414] mb-0.5">
-                                04 / What Next
-                              </div>
-                              <p className="text-[calc(12px*var(--dnp-scale,1.18))] leading-[1.38] text-[#404040] line-clamp-3">
-                                {story.whatNext}
-                              </p>
-                            </div>
+                          {/* 03 / INDIA LENS & 04 / WHAT NEXT — full width for easy reading */}
+                          <div>
+                            <div className="text-[calc(10.5px*var(--card-scale,1.08))] font-extrabold tracking-wider uppercase text-[#E21B22] mb-1">03 / India Lens</div>
+                            <p className="text-[calc(13.5px*var(--card-scale,1.08))] leading-[1.62] tracking-[0.01em] text-[#1F1F1F]">{story.whyItMatters}</p>
+                          </div>
+                          <div>
+                            <div className="text-[calc(10.5px*var(--card-scale,1.08))] font-extrabold tracking-wider uppercase text-[#E21B22] mb-1">04 / What Next</div>
+                            <p className="text-[calc(13.5px*var(--card-scale,1.08))] leading-[1.62] tracking-[0.01em] text-[#1F1F1F]">{story.whatNext}</p>
                           </div>
                         </div>
-                      </div>
 
                       {/* Card Action Bar (WhatsApp Share Card, Audio, Bookmark, Swipe Arrows) */}
-                      <div className="px-4 py-2.5 border-t border-[#F0F0F0] bg-[#FAFAFA] flex items-center justify-between gap-2 shrink-0">
+                      </div>
+
+                      <div
+                        inert={!barsVisible}
+                        onClick={keepBars}
+                        style={{ bottom: navHeight }}
+                        className={`absolute left-0 right-0 px-4 py-2 border-t border-[#F0F0F0] bg-[#FAFAFA] flex items-center justify-between gap-2 transition-all duration-300 ${
+                          barsVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6 pointer-events-none"
+                        }`}
+                      >
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
@@ -1377,7 +1401,9 @@ export function DnpAppShell({
 
           {/* FLOATING CHAI & COMMUTE AUDIO MINI-PLAYER */}
           {audioActive && audioQueue[audioIdx] && (
-            <div className="absolute bottom-3 left-3 right-3 z-30 rounded-2xl bg-[#0B0F1A]/95 text-white border border-[#E21B22] px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-2.5 backdrop-blur-md">
+            <div
+              style={{ marginBottom: immersive && barsVisible ? navHeight : 0 }}
+              className="dnp-keep absolute bottom-14 left-3 right-3 z-30 rounded-2xl bg-[#0B0F1A]/95 text-white border border-[#E21B22] px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-2.5 backdrop-blur-md">
               <div className="min-w-0 flex-1">
                 <div className="text-[calc(10px*var(--dnp-scale,1.18))] font-extrabold uppercase tracking-wider text-[#FFD600]">
                   CHAI &amp; COMMUTE BRIEF · {audioIdx + 1}/{audioQueue.length}
@@ -1424,7 +1450,14 @@ export function DnpAppShell({
         </main>
 
         {/* 3. NATIVE 5-TAB BOTTOM NAVIGATION BAR */}
-        <nav className="shrink-0 bg-white border-t border-[#E5E7EB] px-2 py-1.5 grid grid-cols-5 z-30">
+        <nav
+          ref={navRef}
+          onClick={keepBars}
+          inert={!barsVisible}
+          className={`bg-white border-t border-[#E5E7EB] px-2 py-1.5 grid grid-cols-5 z-30 transition-transform duration-300 ${
+            immersive ? "absolute bottom-0 left-0 right-0" : "shrink-0"
+          } ${barsVisible ? "translate-y-0" : "translate-y-full"}`}
+        >
           {(
             [
               { id: "swipe", label: "Swipe", Icon: Layers },
