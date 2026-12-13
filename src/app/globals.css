@@ -64,3 +64,9 @@ body {
 [data-dnp-theme="dark"] canvas {
   filter: invert(1) hue-rotate(180deg);
 }
+
+/* Media inside those bars is already in true colour, so don't flip it again */
+[data-dnp-theme="dark"] .dnp-keep img,
+[data-dnp-theme="dark"] .dnp-keep iframe {
+  filter: none;
+}

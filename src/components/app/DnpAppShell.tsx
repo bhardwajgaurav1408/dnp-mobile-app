@@ -882,7 +882,7 @@ export function DnpAppShell({
 
           {/* TAB 3: DEDICATED @DAILYNEWSPOINTERS VIDEO HUB */}
           {activeTab === "watch" && (
-            <div className="h-full overflow-y-auto bg-[#0B0F1A] text-white p-4 pb-20 space-y-5">
+            <div className="dnp-keep h-full overflow-y-auto bg-[#0B0F1A] text-white p-4 pb-20 space-y-5">
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-[calc(11px*var(--dnp-scale,1.18))] font-extrabold tracking-widest uppercase text-[#FF5C62]">
