@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   Bookmark,
@@ -286,6 +287,37 @@ export function DnpAppShell({
         <span className="sr-only"> (full article at {story.source ?? "the publisher"})</span>
       </a>
     );
+  };
+
+  // Pull down from the top of any tab to fetch the latest feed without losing your place in the app
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
+  const [pull, setPull] = useState(0);
+  const pullStart = useRef<{ x: number; y: number } | null>(null);
+  const PULL_TRIGGER = 70;
+
+  const handlePullStart = (e: React.TouchEvent<HTMLElement>) => {
+    pullStart.current = null;
+    if (e.touches.length !== 1 || refreshing) return;
+    // Only when every scrollable area under the finger is already at its top
+    for (let el = e.target as HTMLElement | null; el && el !== e.currentTarget; el = el.parentElement) {
+      if (el.scrollTop > 0) return;
+    }
+    pullStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+
+  const handlePullMove = (e: React.TouchEvent) => {
+    const start = pullStart.current;
+    if (!start) return;
+    const dx = e.touches[0].clientX - start.x;
+    const dy = e.touches[0].clientY - start.y;
+    setPull(dy > 0 && dy > Math.abs(dx) ? Math.min(100, dy / 2) : 0);
+  };
+
+  const handlePullEnd = () => {
+    pullStart.current = null;
+    if (pull >= PULL_TRIGGER && !isOffline) startRefresh(() => router.refresh());
+    setPull(0);
   };
 
   // Register Service Worker, Offline listeners, PWA install prompt, and localStorage state
@@ -623,7 +655,31 @@ export function DnpAppShell({
         )}
 
         {/* 2. MAIN APP VIEWPORT */}
-        <main onClick={handleReaderTap} className="flex-1 min-h-0 relative overflow-hidden">
+        <main
+          onClick={handleReaderTap}
+          onTouchStart={handlePullStart}
+          onTouchMove={handlePullMove}
+          onTouchEnd={handlePullEnd}
+          onTouchCancel={() => {
+            pullStart.current = null;
+            setPull(0);
+          }}
+          className="flex-1 min-h-0 relative overflow-hidden"
+        >
+          {/* Pull-to-refresh indicator */}
+          {(pull > 8 || refreshing) && (
+            <div
+              role="status"
+              className="dnp-keep absolute left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 whitespace-nowrap rounded-full bg-[#0B0F1A] text-white px-3.5 py-2 text-[12px] font-bold shadow-lg pointer-events-none"
+              style={{ top: refreshing ? 16 : Math.min(pull, PULL_TRIGGER) - 30 }}
+            >
+              <RefreshCw
+                className={`w-4 h-4 text-[#FF6B70] ${refreshing ? "animate-spin" : ""}`}
+                style={refreshing ? undefined : { transform: `rotate(${pull * 4}deg)` }}
+              />
+              {refreshing ? "Refreshing…" : isOffline ? "You're offline" : pull >= PULL_TRIGGER ? "Release to refresh" : "Pull to refresh"}
+            </div>
+          )}
           {/* TAB 1: INSHORTS-STYLE 4-POINTER SWIPE DECK */}
           {activeTab === "swipe" && swipeStories.length === 0 && newsLoadError}
           {activeTab === "swipe" && swipeStories.length > 0 && (
@@ -641,7 +697,7 @@ export function DnpAppShell({
               <div
                 ref={swipeContainerRef}
                 onScroll={handleSwipeScroll}
-                className="h-full overflow-y-auto snap-y snap-mandatory scroll-smooth no-scrollbar"
+                className="h-full overflow-y-auto overscroll-contain snap-y snap-mandatory scroll-smooth no-scrollbar"
               >
                 {swipeStories.map((story, idx) => {
                   const isSaved = savedIds.includes(story.id);
