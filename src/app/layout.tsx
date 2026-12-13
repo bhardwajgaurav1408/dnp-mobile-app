@@ -96,6 +96,9 @@ export default function RootLayout({
                   await OneSignal.init({
                     appId: ${JSON.stringify(oneSignalAppId)},
                     ${oneSignalSafariWebId ? `safari_web_id: ${JSON.stringify(oneSignalSafariWebId)},` : ""}
+                    // Own folder and scope, so it does not replace the offline worker (/sw.js).
+                    serviceWorkerPath: "push/onesignal/OneSignalSDKWorker.js",
+                    serviceWorkerParam: { scope: "/push/onesignal/" },
                     notifyButton: { enable: false },
                     allowLocalhostAsSecureOrigin: true,
                   });

@@ -264,6 +264,21 @@ export function DnpAppShell({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A tapped news alert opens the app at ?story=<id>: show that card
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("story");
+    if (!id) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    const index = swipeStories.findIndex((s) => s.id === id);
+    if (index < 0) return;
+    setActiveTab("swipe");
+    setSwipeIndex(index);
+    setTimeout(() => {
+      document.querySelector(`[data-story="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: "instant", block: "start" });
+    }, 100);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Headline that opens the publisher's full article on top of the app
   const headlineLink = (story: DecodedStory) => {
     if (!story.sourceUrl?.startsWith("http")) return story.headline;
@@ -1264,12 +1279,12 @@ export function DnpAppShell({
                       ? "Phone Alerts Active"
                       : pushStatus === "denied"
                         ? "Alerts Blocked in Browser"
-                        : "Get Morning & Evening 4-Pointer Alerts"}
+                        : "Get the Top Story 3 Times a Day"}
                   </div>
                   <p className="text-[calc(11px*var(--dnp-scale,1.18))] text-[#666666] mt-0.5 leading-snug">
                     {pushStatus === "unsupported"
                       ? "On iPhone, tap Add to Home Screen first to enable push alerts."
-                      : "Anonymous device token only — zero email or phone number needed."}
+                      : "8:30 AM, 1:30 PM and 7 PM. No email or phone number needed."}
                   </p>
                 </div>
                 <button

@@ -1,0 +1,44 @@
+name: News alerts (8:30 AM, 1:30 PM, 7:00 PM IST)
+
+on:
+  schedule:
+    # Each run starts 20 minutes early (GitHub can be late); the script waits for the exact time.
+    - cron: "40 2 * * *" # morning   08:30 IST
+    - cron: "40 7 * * *" # afternoon 13:30 IST
+    - cron: "10 13 * * *" # evening  19:00 IST
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: Which alert
+        type: choice
+        options: [morning, afternoon, evening]
+      send:
+        description: Really send (off = preview in the log)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Pick the hot story and send
+        env:
+          ONESIGNAL_REST_API_KEY: ${{ secrets.ONESIGNAL_REST_API_KEY }}
+          SCHEDULE: ${{ github.event.schedule }}
+          SLOT: ${{ inputs.slot }}
+          SEND: ${{ inputs.send }}
+        run: |
+          case "$SCHEDULE" in
+            "40 2 * * *") SLOT=morning; SEND=true ;;
+            "40 7 * * *") SLOT=afternoon; SEND=true ;;
+            "10 13 * * *") SLOT=evening; SEND=true ;;
+          esac
+          if [ "$SEND" = "true" ]; then node scripts/send-alert.mjs --slot="$SLOT" --send; else node scripts/send-alert.mjs --slot="$SLOT"; fi
