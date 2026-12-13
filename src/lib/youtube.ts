@@ -1,10 +1,12 @@
-// Latest videos from the DNP YouTube channel, read from YouTube's free public
-// RSS feed (no API key, no quota, ₹0). Falls back to a fixed list if the feed
-// can't be reached so the Watch tab is never empty.
+// Latest videos from the DNP YouTube channel (no API key, no quota, ₹0).
+// First choice is the website's synced list, then YouTube's public RSS feed
+// (which often fails from servers), then a fixed list so Watch is never empty.
 
 export const YOUTUBE_CHANNEL_ID = "UCWbzOHuFGiirv4w9HmLk0dA"; // @dailynewspointers
 const FEED_URL = `https://www.youtube.com/feeds/videos.xml?channel_id=${YOUTUBE_CHANNEL_ID}`;
 const MAX_VIDEOS = 8;
+const SITE_VIDEOS_URL =
+  process.env.DNP_VIDEOS_URL || "https://www.dailynewspointers.in/api/videos";
 
 export interface ChannelVideo {
   id: string;
@@ -74,7 +76,39 @@ export function parseChannelFeed(xml: string): ChannelVideo[] {
   return videos.slice(0, MAX_VIDEOS);
 }
 
+interface SiteVideo {
+  videoId: string;
+  title: string;
+  isShort: boolean;
+  publishedAt?: string;
+  duration?: string;
+}
+
+async function fetchSiteVideos(): Promise<ChannelVideo[]> {
+  try {
+    const res = await fetch(SITE_VIDEOS_URL, { next: { revalidate: 900 } });
+    if (!res.ok) return [];
+    const { videos } = (await res.json()) as { videos?: SiteVideo[] };
+    return (videos ?? [])
+      .filter((v) => /^[A-Za-z0-9_-]{6,20}$/.test(v.videoId) && v.title)
+      .sort((a, b) => Date.parse(b.publishedAt ?? "") - Date.parse(a.publishedAt ?? ""))
+      .slice(0, MAX_VIDEOS)
+      .map((v) => ({
+        id: v.videoId,
+        type: v.isShort ? "short" : "explainer",
+        title: v.title,
+        tag: v.isShort ? "60s SHORT" : "4-POINTER DECODE",
+        publishedAt: v.publishedAt,
+        duration: v.duration,
+      }));
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchChannelVideos(): Promise<ChannelVideo[]> {
+  const fromSite = await fetchSiteVideos();
+  if (fromSite.length > 0) return fromSite;
   try {
     const res = await fetch(FEED_URL, {
       next: { revalidate: 900 }, // check for new uploads every 15 minutes
