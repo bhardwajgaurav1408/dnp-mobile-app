@@ -246,6 +246,48 @@ export function DnpAppShell({
     return () => ro.disconnect();
   }, [activeTab, fontScale, swipeStories]);
 
+  // Bring the reader back to the same story if the phone reloaded the app while they were reading it
+  useEffect(() => {
+    let mark: { tab?: AppTab; id?: string; at?: number } | null = null;
+    try {
+      mark = JSON.parse(sessionStorage.getItem("dnp_return") || "null");
+      sessionStorage.removeItem("dnp_return");
+    } catch {}
+    if (!mark?.id || !mark.tab || Date.now() - (mark.at ?? 0) > 30 * 60_000) return;
+    const { tab, id } = mark;
+    setActiveTab(tab);
+    if (tab === "swipe") setSwipeIndex(Math.max(0, swipeStories.findIndex((s) => s.id === id)));
+    setTimeout(() => {
+      document.querySelector(`[data-story="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: "instant", block: "start" });
+    }, 100);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Headline that opens the publisher's full article on top of the app
+  const headlineLink = (story: DecodedStory) => {
+    if (!story.sourceUrl?.startsWith("http")) return story.headline;
+    return (
+      <a
+        href={story.sourceUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={() => {
+          try {
+            sessionStorage.setItem("dnp_return", JSON.stringify({ tab: activeTab, id: story.id, at: Date.now() }));
+          } catch {}
+        }}
+      >
+        {story.headline.split(" ").slice(0, -1).join(" ")}{" "}
+        {/* keep the arrow on the same line as the last word */}
+        <span className="whitespace-nowrap">
+          {story.headline.split(" ").slice(-1)[0]}
+          <ArrowUpRight aria-hidden className="inline w-[0.9em] h-[0.9em] ml-1 align-[-0.08em] text-[#E21B22]" />
+        </span>
+        <span className="sr-only"> (full article at {story.source ?? "the publisher"})</span>
+      </a>
+    );
+  };
+
   // Register Service Worker, Offline listeners, PWA install prompt, and localStorage state
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -543,64 +585,33 @@ export function DnpAppShell({
             immersive ? "absolute top-0 left-0 right-0" : "shrink-0"
           } ${barsVisible ? "translate-y-0" : "-translate-y-full"}`}
         >
-          <div className="leading-tight min-w-0 whitespace-nowrap">
-            <div className="flex items-baseline gap-2">
-              <span className="text-[19px] font-extrabold tracking-tight">
-                DNP<span className="text-[#E21B22]">.</span>
-              </span>
-              <span className="text-[11px] text-[#94A3B8] font-semibold">{istDateLabel}</span>
+          {/* One button each side keeps the brand centred */}
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            title="Refresh Latest News"
+            aria-label="Refresh Latest News"
+            className="inline-flex items-center justify-center w-10 h-10 rounded-full text-white transition-colors cursor-pointer shrink-0 hover:bg-[#1E293B]"
+          >
+            <RefreshCw className="w-5 h-5" />
+          </button>
+
+          <div className="leading-tight min-w-0 text-center whitespace-nowrap">
+            <div className="text-[19px] font-extrabold tracking-tight">
+              DNP<span className="text-[#E21B22]">.</span>
             </div>
             <div className="text-[12px] font-bold text-[#FF6B70] font-hindi">डेली न्यूज़ पॉइंटर्स</div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            {/* Refresh Latest News */}
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              title="Refresh Latest News"
-              aria-label="Refresh Latest News"
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#1E293B] text-white hover:bg-[#334155] transition-colors cursor-pointer"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
-
-            {/* Daily Streak Flame Pill */}
-            <button
-              type="button"
-              onClick={() => setActiveTab("quiz")}
-              title="Daily Reading Streak"
-              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-full bg-[#1E293B] text-[#FFD600] text-[12px] font-extrabold cursor-pointer"
-            >
-              <Flame className="w-4 h-4 fill-[#FF6B00] text-[#FF6B00]" />
-              {streakDays}d
-            </button>
-
-            {/* Chai & Commute Audio Brief Trigger */}
-            <button
-              type="button"
-              onClick={toggleAudioPlay}
-              title="Listen to Today's Top 5 Briefs"
-              aria-label="Listen to today's top 5 briefs"
-              className={`inline-flex items-center justify-center w-8 h-8 rounded-full text-white transition-colors cursor-pointer ${
-                audioPlaying ? "bg-[#E21B22]" : "bg-[#1E293B] hover:bg-[#334155]"
-              }`}
-            >
-              <Headphones className="w-4 h-4" />
-            </button>
-
-            {/* Install App CTA */}
-            {!installedBadge && (
-              <button
-                type="button"
-                onClick={handleInstallClick}
-                className="inline-flex items-center gap-1 h-8 px-3 rounded-full bg-[#E21B22] hover:bg-[#C8161D] text-white text-[12px] font-extrabold cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                Install
-              </button>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={toggleAudioPlay}
+            title="Listen to Today's Top 5 Briefs"
+            aria-label="Listen to today's top 5 briefs"
+            className={`inline-flex items-center justify-center w-10 h-10 rounded-full text-white transition-colors cursor-pointer shrink-0 ${audioPlaying ? "bg-[#E21B22]" : "hover:bg-[#1E293B]"}`}
+          >
+            <Headphones className="w-5 h-5" />
+          </button>
         </header>
 
         {/* Offline Banner */}
@@ -638,6 +649,7 @@ export function DnpAppShell({
                     <section
                       key={story.id}
                       data-card
+                      data-story={story.id}
                       className="h-full snap-start snap-always relative bg-white overflow-hidden"
                     >
                       <div className="h-full flex flex-col overflow-y-auto no-scrollbar">
@@ -673,7 +685,7 @@ export function DnpAppShell({
                           </div>
 
                           <h1 className="text-[calc(19px*var(--card-scale,1.08))] leading-[1.34] font-extrabold text-[#141414]">
-                            {story.headline}
+                            {headlineLink(story)}
                           </h1>
 
                           {/* 01 / THE SIGNAL */}
@@ -834,6 +846,7 @@ export function DnpAppShell({
                   return (
                     <article
                       key={story.id}
+                      data-story={story.id}
                       className="rounded-2xl border border-[#ECECEC] bg-white overflow-hidden shadow-xs"
                     >
                       {story.media?.url && (
@@ -852,7 +865,7 @@ export function DnpAppShell({
                           </span>
                         </div>
                         <h3 className="text-[calc(16px*var(--dnp-scale,1.18))] font-extrabold leading-snug text-[#141414]">
-                          {story.headline}
+                          {headlineLink(story)}
                         </h3>
                         <p className="text-[calc(13px*var(--dnp-scale,1.18))] leading-relaxed text-[#404040]">{story.signal}</p>
                         <div className="pt-1 flex items-center justify-between">
@@ -1166,7 +1179,7 @@ export function DnpAppShell({
               </div>
 
               {/* Install App Banner */}
-              <div className="rounded-2xl bg-[#0B0F1A] text-white p-4 flex items-center justify-between gap-3">
+              <div className="dnp-keep rounded-2xl bg-[#0B0F1A] text-white p-4 flex items-center justify-between gap-3">
                 <div>
                   <div className="text-[calc(11px*var(--dnp-scale,1.18))] font-extrabold uppercase text-[#FFD600]">
                     ₹0 INSTALLABLE APP · OFFLINE READY
@@ -1364,7 +1377,7 @@ export function DnpAppShell({
                 ) : (
                   <div className="space-y-2.5">
                     {savedStories.map((st) => (
-                      <div key={st.id} className="rounded-2xl bg-white border border-[#ECECEC] p-3.5">
+                      <div key={st.id} data-story={st.id} className="rounded-2xl bg-white border border-[#ECECEC] p-3.5">
                         <div className="flex items-center justify-between text-[calc(10.5px*var(--dnp-scale,1.18))] font-extrabold mb-1">
                           <span className="text-[#E21B22] uppercase">{st.category}</span>
                           <button
@@ -1376,7 +1389,7 @@ export function DnpAppShell({
                           </button>
                         </div>
                         <div className="text-[calc(14.5px*var(--dnp-scale,1.18))] font-extrabold text-[#141414] leading-snug mb-1">
-                          {st.headline}
+                          {headlineLink(st)}
                         </div>
                         <p className="text-[calc(12.5px*var(--dnp-scale,1.18))] text-[#404040] leading-relaxed">{st.signal}</p>
                       </div>

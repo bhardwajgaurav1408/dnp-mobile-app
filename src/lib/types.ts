@@ -46,6 +46,8 @@ export interface DecodedStory {
   whyItMatters: string;
   whatNext: string;
   sources?: Array<{ name: string; url?: string }>;
+  source?: string;
+  sourceUrl?: string;
 }
 
 export interface Edition {
