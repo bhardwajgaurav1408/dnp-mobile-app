@@ -1273,6 +1273,19 @@ export function DnpAppShell({
           {/* TAB 5: SAVED OFFLINE LIBRARY & READER STATS */}
           {activeTab === "saved" && (
             <div className="h-full overflow-y-auto p-4 pb-20 space-y-4 bg-[#FAFAFA]">
+              {/* Telegram channel link */}
+              <a
+                href="https://t.me/dailynewspointers"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-2xl bg-white border border-[#ECECEC] p-4 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="text-[calc(15px*var(--dnp-scale,1.18))] font-extrabold text-[#141414]">Join our Telegram channel</div>
+                  <div className="text-[calc(11.5px*var(--dnp-scale,1.18))] font-semibold text-[#595959]">Five new stories a day, straight to your phone</div>
+                </div>
+                <span className="text-[13px] font-extrabold text-white bg-[#229ED9] rounded-full px-3 py-1.5 shrink-0">Open</span>
+              </a>
               {/* Local-Only Privacy-First Reader Profile */}
               <div className="rounded-2xl bg-white border border-[#ECECEC] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-3">
