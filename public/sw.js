@@ -3,7 +3,7 @@
 // and markets already inside it, so caching "/" is what keeps the news
 // readable offline. The JS/CSS chunks it needs and the story images are
 // cached too, so the cached page still works and looks right without a network.
-const CACHE_VERSION = "v3";
+const CACHE_VERSION = "v4";
 const SHELL_CACHE = `dnp-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `dnp-runtime-${CACHE_VERSION}`;
 const IMAGE_CACHE = `dnp-images-${CACHE_VERSION}`;
