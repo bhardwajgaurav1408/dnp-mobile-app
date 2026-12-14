@@ -18,6 +18,8 @@ import {
   Play,
   PlayCircle,
   RefreshCw,
+  Search,
+  ArrowRight,
   Settings,
   Share2,
   SkipForward,
@@ -63,6 +65,18 @@ function timeAgo(iso: string): string {
   if (h < 24) return `${h}h ago`;
   return `${Math.floor(h / 24)}d ago`;
 }
+
+const TOP_COUNT = 6;
+const DECK_SIZE = 60;
+const TOP_COLORS = ["#E21B22", "#2563EB", "#C2410C", "#15803D", "#7C3AED", "#0F766E"];
+// Sentences the website writes when its AI rewrite fails
+const FILLER = /^(Tracked by |Corroborated across |Official .+ dispatch on )/;
+
+const longWords = (text: string) => new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3).map((w) => w.replace(/s$/, "")));
+const sharedWords = (a: string, b: string) => {
+  const other = longWords(b);
+  return [...longWords(a)].filter((w) => other.has(w)).length;
+};
 
 export function DnpAppShell({
   initialEditions,
@@ -148,6 +162,7 @@ export function DnpAppShell({
     const list: DecodedStory[] = [];
     for (const ed of editions) {
       for (const st of ed.stories) {
+        if (FILLER.test(st.signal)) continue;
         const key = st.headline.toLowerCase().trim();
         if (seen.has(key) || seen.has(st.id)) continue;
         seen.add(key);
@@ -206,7 +221,41 @@ export function DnpAppShell({
     </div>
   );
 
-  const swipeStories = useMemo(() => allStories.slice(0, 20), [allStories]);
+  // Today's biggest stories: covered by more newsrooms, higher impact, still fresh
+  const topStories = useMemo(() => {
+    const newest = Math.max(0, ...allStories.map((s) => Date.parse(s.publishedAt)));
+    const rank = (s: DecodedStory) =>
+      (s.corroboratedSources?.length || 1) * 3 + (s.impactScore || 0) - (newest - Date.parse(s.publishedAt)) / 3_600_000 * 0.3;
+    return allStories
+      .filter((s) => newest - Date.parse(s.publishedAt) <= 24 * 3_600_000)
+      .sort((a, b) => rank(b) - rank(a))
+      // One headline per event: skip a story that shares 3+ words with one ranked higher
+      .filter((s, i, list) => !list.slice(0, i).some((other) => sharedWords(s.headline, other.headline) >= 3))
+      .slice(0, TOP_COUNT);
+  }, [allStories]);
+
+  // Cards: the top headlines first, then the latest, plus any story opened from search or an alert
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const swipeStories = useMemo(() => {
+    const top = new Set(topStories.map((s) => s.id));
+    const list = [...topStories, ...allStories.filter((s) => !top.has(s.id))].slice(0, DECK_SIZE);
+    const pinned = allStories.find((s) => s.id === pinnedId);
+    return pinned && !list.includes(pinned) ? [...list, pinned] : list;
+  }, [allStories, topStories, pinnedId]);
+
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const searchResults = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return [];
+    return allStories
+      .filter((s) => {
+        const text = [s.headline, s.signal, s.category, s.source, ...s.decodePoints].join(" ").toLowerCase();
+        return words.every((w) => text.includes(w));
+      })
+      .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+  }, [allStories, query]);
   const audioQueue = useMemo(() => allStories.slice(0, 5), [allStories]);
   const dailyQuiz = useMemo(() => buildDailyQuiz(allStories, istDateKey), [allStories, istDateKey]);
 
@@ -247,62 +296,37 @@ export function DnpAppShell({
     return () => ro.disconnect();
   }, [activeTab, fontScale, swipeStories]);
 
-  // Bring the reader back to the same story if the phone reloaded the app while they were reading it
+  // Show one story as a card on the Swipe tab (top headlines, search, news alerts)
+  const openStory = (id: string) => {
+    setSearchOpen(false);
+    setPinnedId(id);
+    setPendingId(id);
+    setActiveTab("swipe");
+  };
+
   useEffect(() => {
-    let mark: { tab?: AppTab; id?: string; at?: number } | null = null;
-    try {
-      mark = JSON.parse(sessionStorage.getItem("dnp_return") || "null");
-      sessionStorage.removeItem("dnp_return");
-    } catch {}
-    if (!mark?.id || !mark.tab || Date.now() - (mark.at ?? 0) > 30 * 60_000) return;
-    const { tab, id } = mark;
-    setActiveTab(tab);
-    if (tab === "swipe") setSwipeIndex(Math.max(0, swipeStories.findIndex((s) => s.id === id)));
-    setTimeout(() => {
-      document.querySelector(`[data-story="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: "instant", block: "start" });
+    if (!pendingId || activeTab !== "swipe") return;
+    const t = setTimeout(() => {
+      const index = swipeStories.findIndex((s) => s.id === pendingId);
+      const el = swipeContainerRef.current;
+      if (index >= 0 && el) {
+        setSwipeIndex(index + 1);
+        setBarsShown(false);
+        el.scrollTo({ top: (index + 1) * el.clientHeight, behavior: "instant" });
+      }
+      setPendingId(null);
     }, 100);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    return () => clearTimeout(t);
+  }, [pendingId, activeTab, swipeStories]);
 
   // A tapped news alert opens the app at ?story=<id>: show that card
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("story");
     if (!id) return;
     window.history.replaceState(null, "", window.location.pathname);
-    const index = swipeStories.findIndex((s) => s.id === id);
-    if (index < 0) return;
-    setActiveTab("swipe");
-    setSwipeIndex(index);
-    setTimeout(() => {
-      document.querySelector(`[data-story="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: "instant", block: "start" });
-    }, 100);
+    openStory(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Headline that opens the publisher's full article on top of the app
-  const headlineLink = (story: DecodedStory) => {
-    if (!story.sourceUrl?.startsWith("http")) return story.headline;
-    return (
-      <a
-        href={story.sourceUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={() => {
-          try {
-            sessionStorage.setItem("dnp_return", JSON.stringify({ tab: activeTab, id: story.id, at: Date.now() }));
-          } catch {}
-        }}
-      >
-        {story.headline.split(" ").slice(0, -1).join(" ")}{" "}
-        {/* keep the arrow on the same line as the last word */}
-        <span className="whitespace-nowrap">
-          {story.headline.split(" ").slice(-1)[0]}
-          <ArrowUpRight aria-hidden className="inline w-[0.9em] h-[0.9em] ml-1 align-[-0.08em] text-[#E21B22]" />
-        </span>
-        <span className="sr-only"> (full article at {story.source ?? "the publisher"})</span>
-      </a>
-    );
-  };
 
   // Pull down from the top of any tab to fetch the latest feed without losing your place in the app
   const router = useRouter();
@@ -437,7 +461,7 @@ export function DnpAppShell({
 
   // Track viewed cards for daily reading count
   useEffect(() => {
-    const current = swipeStories[swipeIndex];
+    const current = swipeStories[swipeIndex - 1];
     if (!current) return;
     setReadIds((prev) => {
       if (prev.includes(current.id)) return prev;
@@ -587,7 +611,7 @@ export function DnpAppShell({
     const el = swipeContainerRef.current;
     if (!el || el.clientHeight === 0) return;
     const idx = Math.round(el.scrollTop / el.clientHeight);
-    if (idx !== swipeIndex && idx >= 0 && idx < swipeStories.length) {
+    if (idx !== swipeIndex && idx >= 0 && idx <= swipeStories.length) {
       setSwipeIndex(idx);
       setBarsShown(false);
     }
@@ -596,7 +620,7 @@ export function DnpAppShell({
   const jumpSwipe = (delta: number) => {
     const el = swipeContainerRef.current;
     if (!el) return;
-    const next = Math.max(0, Math.min(swipeStories.length - 1, swipeIndex + delta));
+    const next = Math.max(0, Math.min(swipeStories.length, swipeIndex + delta));
     setSwipeIndex(next);
     el.scrollTo({ top: next * el.clientHeight, behavior: "smooth" });
   };
@@ -632,15 +656,15 @@ export function DnpAppShell({
             immersive ? "absolute top-0 left-0 right-0" : "shrink-0"
           } ${barsVisible ? "translate-y-0" : "-translate-y-full"}`}
         >
-          {/* One button each side keeps the brand centred */}
+          {/* One button each side keeps the brand centred; pulling down refreshes */}
           <button
             type="button"
-            onClick={() => window.location.reload()}
-            title="Refresh Latest News"
-            aria-label="Refresh Latest News"
+            onClick={() => setSearchOpen(true)}
+            title="Search news"
+            aria-label="Search news"
             className="inline-flex items-center justify-center w-10 h-10 rounded-full text-white transition-colors cursor-pointer shrink-0 hover:bg-[#1E293B]"
           >
-            <RefreshCw className="w-5 h-5" />
+            <Search className="w-5 h-5" />
           </button>
 
           <div className="leading-tight min-w-0 text-center whitespace-nowrap">
@@ -660,6 +684,44 @@ export function DnpAppShell({
             <Headphones className="w-5 h-5" />
           </button>
         </header>
+
+        {/* Search screen */}
+        {searchOpen && (
+          <div role="dialog" aria-label="Search news" className="absolute inset-0 z-50 bg-white flex flex-col">
+            <div className="flex items-center gap-2 p-3 border-b border-[#ECECEC]">
+              <div className="flex-1 flex items-center gap-2 rounded-full bg-[#F4F5F7] px-3.5">
+                <Search className="w-4 h-4 shrink-0 text-[#6B6B6B]" />
+                <input
+                  autoFocus
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search news, e.g. RBI, UPI, ISRO"
+                  aria-label="Search news"
+                  className="w-full min-w-0 bg-transparent py-2.5 text-[16px] text-[#141414] outline-none"
+                />
+              </div>
+              <button type="button" onClick={() => setSearchOpen(false)} className="text-[14px] font-extrabold text-[#E21B22] px-1 cursor-pointer">
+                Close
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto overscroll-contain px-4">
+              <div role="status" className="py-2.5 text-[12px] font-bold text-[#6B6B6B]">
+                {query.trim()
+                  ? `${searchResults.length} ${searchResults.length === 1 ? "story" : "stories"} found`
+                  : `Search ${allStories.length} stories from the last 48 hours`}
+              </div>
+              {searchResults.map((st) => (
+                <button key={st.id} type="button" onClick={() => openStory(st.id)} className="w-full text-left py-3 border-b border-[#ECECEC] cursor-pointer">
+                  <span className="block text-[15px] font-extrabold leading-snug text-[#141414]">{st.headline}</span>
+                  <span suppressHydrationWarning className="block mt-1 text-[11px] font-bold uppercase text-[#6B6B6B]">
+                    {st.category} · {timeAgo(st.publishedAt)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Offline Banner */}
         {isOffline && (
@@ -704,7 +766,7 @@ export function DnpAppShell({
                 <div
                   className="h-full bg-[#E21B22] transition-all duration-300"
                   style={{
-                    width: `${((swipeIndex + 1) / Math.max(1, swipeStories.length)) * 100}%`,
+                    width: `${(swipeIndex / Math.max(1, swipeStories.length)) * 100}%`,
                   }}
                 />
               </div>
@@ -714,6 +776,94 @@ export function DnpAppShell({
                 onScroll={handleSwipeScroll}
                 className="h-full overflow-y-auto overscroll-contain snap-y snap-mandatory scroll-smooth no-scrollbar"
               >
+                <section className="h-full snap-start snap-always overflow-y-auto no-scrollbar bg-[#F4F5F7] flex flex-col">
+                  {/* Masthead band */}
+                  <div className="dnp-keep bg-gradient-to-br from-[#0B0F1A] via-[#1B1230] to-[#8F1118] text-white px-4 pt-4 pb-14 flex items-start justify-between gap-2 shrink-0">
+                    <div>
+                      <div suppressHydrationWarning className="inline-block rounded-full bg-[#FFD600] text-[#0B0F1A] px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wider">
+                        {istDateLabel}
+                      </div>
+                      <h2 className="mt-1.5 text-[25px] font-extrabold leading-tight tracking-tight">
+                        Top News of the Day<span className="text-[#FF4D54]">.</span>
+                      </h2>
+                      <div className="text-[13px] font-bold text-[#FFB3B6] font-hindi">आज की बड़ी खबरें</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSearchOpen(true);
+                      }}
+                      aria-label="Search news"
+                      className="w-10 h-10 shrink-0 rounded-full bg-white/15 border border-white/25 flex items-center justify-center cursor-pointer"
+                    >
+                      <Search className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <ol className="px-3 -mt-11 space-y-2 flex-1">
+                    {topStories.map((st, i) => {
+                      const color = TOP_COLORS[i % TOP_COLORS.length];
+                      const photo = st.media?.url && (
+                        <img
+                          src={st.media.url}
+                          alt=""
+                          onError={(e) => {
+                            const img = e.currentTarget;
+                            if (st.media.fallbackUrl && img.src !== st.media.fallbackUrl) img.src = st.media.fallbackUrl;
+                          }}
+                          className={`absolute inset-0 w-full h-full object-cover ${i === 0 ? "object-center" : "object-top"}`}
+                        />
+                      );
+                      return (
+                        <li key={st.id}>
+                          {i === 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => openStory(st.id)}
+                              className="dnp-keep relative block w-full h-[190px] rounded-2xl overflow-hidden bg-[#1F2937] text-left shadow-lg cursor-pointer active:scale-[0.98] transition-transform"
+                            >
+                              {photo}
+                              <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 to-transparent" />
+                              <span className="absolute left-3.5 right-3.5 bottom-3 text-white">
+                                <span className="inline-block rounded-full bg-[#E21B22] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider">
+                                  No. 1 · {st.category}
+                                </span>
+                                <span className="block mt-1.5 text-[calc(15.5px*var(--dnp-scale,1.18))] font-extrabold leading-snug line-clamp-3">{st.headline}</span>
+                                <span className="mt-1 flex items-center gap-1 text-[11.5px] font-bold text-[#FFD600]">
+                                  Read story <ArrowRight className="w-3.5 h-3.5" />
+                                </span>
+                              </span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => openStory(st.id)}
+                              style={{ borderLeftColor: color }}
+                              className="w-full flex items-center gap-3 rounded-2xl bg-white border-l-4 shadow-sm p-2.5 text-left cursor-pointer active:scale-[0.98] transition-transform"
+                            >
+                              <span className="relative w-[68px] h-[68px] shrink-0 rounded-xl overflow-hidden bg-[#1F2937]">
+                                {photo}
+                                <span style={{ background: color }} className="absolute left-0 top-0 min-w-[20px] px-1.5 py-0.5 rounded-br-lg text-center text-[11px] font-extrabold text-white">
+                                  {i + 1}
+                                </span>
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span style={{ color }} className="block text-[10px] font-extrabold uppercase tracking-wider">{st.category}</span>
+                                <span className="block mt-0.5 text-[calc(12.5px*var(--dnp-scale,1.18))] font-extrabold leading-snug text-[#141414] line-clamp-3">{st.headline}</span>
+                              </span>
+                              <ArrowRight aria-hidden className="w-4 h-4 shrink-0" style={{ color }} />
+                            </button>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                  <div className="py-3 flex items-center justify-center gap-1 text-[calc(11.5px*var(--dnp-scale,1.18))] font-bold text-[#595959]">
+                    Swipe up for full stories <ChevronUp className="w-4 h-4" />
+                  </div>
+                </section>
+
                 {swipeStories.map((story, idx) => {
                   const isSaved = savedIds.includes(story.id);
                   return (
@@ -730,6 +880,7 @@ export function DnpAppShell({
                             <img
                               src={story.media.url}
                               alt={story.headline}
+                              loading="lazy"
                               className="absolute inset-0 w-full h-full object-cover object-top"
                             />
                           )}
@@ -756,7 +907,7 @@ export function DnpAppShell({
                           </div>
 
                           <h1 className="text-[calc(19px*var(--card-scale,1.08))] leading-[1.34] font-extrabold text-[#141414]">
-                            {headlineLink(story)}
+                            {story.headline}
                           </h1>
 
                           {/* 01 / THE SIGNAL */}
@@ -826,7 +977,6 @@ export function DnpAppShell({
                           <button
                             type="button"
                             onClick={() => jumpSwipe(-1)}
-                            disabled={idx === 0}
                             aria-label="Previous brief"
                             className="p-1.5 rounded-full bg-white border border-[#E5E7EB] text-[#1A1A1A] disabled:opacity-30 cursor-pointer"
                           >
@@ -936,7 +1086,7 @@ export function DnpAppShell({
                           </span>
                         </div>
                         <h3 className="text-[calc(16px*var(--dnp-scale,1.18))] font-extrabold leading-snug text-[#141414]">
-                          {headlineLink(story)}
+                          {story.headline}
                         </h3>
                         <p className="text-[calc(13px*var(--dnp-scale,1.18))] leading-relaxed text-[#404040]">{story.signal}</p>
                         <div className="pt-1 flex items-center justify-between">
@@ -1460,7 +1610,7 @@ export function DnpAppShell({
                           </button>
                         </div>
                         <div className="text-[calc(14.5px*var(--dnp-scale,1.18))] font-extrabold text-[#141414] leading-snug mb-1">
-                          {headlineLink(st)}
+                          {st.headline}
                         </div>
                         <p className="text-[calc(12.5px*var(--dnp-scale,1.18))] text-[#404040] leading-relaxed">{st.signal}</p>
                       </div>

@@ -48,6 +48,7 @@ export interface DecodedStory {
   sources?: Array<{ name: string; url?: string }>;
   source?: string;
   sourceUrl?: string;
+  corroboratedSources?: Array<{ name: string }>;
 }
 
 export interface Edition {
