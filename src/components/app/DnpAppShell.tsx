@@ -136,6 +136,7 @@ export function DnpAppShell({
   // PWA Install state
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallModal, setShowInstallModal] = useState(false);
+  const [showInstallBanner, setShowInstallBanner] = useState(false);
   const [installedBadge, setInstalledBadge] = useState(false);
 
   // Quiz state
@@ -374,6 +375,7 @@ export function DnpAppShell({
       setInstalledBadge(true);
       setDeferredPrompt(null);
       setShowInstallModal(false);
+      setShowInstallBanner(false);
     };
     const onOnline = () => setIsOffline(false);
     const onOffline = () => setIsOffline(true);
@@ -386,6 +388,14 @@ export function DnpAppShell({
     }
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onInstalled);
+    // Gentle install prompt for phone visitors in the browser (not the installed app), until dismissed
+    const isInstalledApp =
+      window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    let bannerHidden = false;
+    try {
+      bannerHidden = localStorage.getItem("dnp_install_banner_hidden") === "1";
+    } catch {}
+    if (!isInstalledApp && !bannerHidden && window.innerWidth < 768) setShowInstallBanner(true);
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
 
@@ -1780,6 +1790,36 @@ export function DnpAppShell({
                 </a>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* GENTLE INSTALL BANNER for phone visitors in the browser (dismissible) */}
+        {showInstallBanner && !showInstallModal && (
+          <div className="absolute left-3 right-3 bottom-[80px] z-40 bg-white border border-[#ECECEC] rounded-2xl shadow-2xl p-3 flex items-center gap-2.5">
+            <div className="flex-1 min-w-0">
+              <div className="text-[13px] font-extrabold leading-tight text-[#141414]">Get DNP as a free app</div>
+              <div className="text-[11px] text-[#595959] leading-snug">Full-screen, offline and faster. No store, no cost.</div>
+            </div>
+            <button
+              type="button"
+              onClick={handleInstallClick}
+              className="bg-[#E21B22] text-white text-[12px] font-extrabold px-3 py-2 rounded-xl cursor-pointer shrink-0"
+            >
+              Install
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss install prompt"
+              onClick={() => {
+                setShowInstallBanner(false);
+                try {
+                  localStorage.setItem("dnp_install_banner_hidden", "1");
+                } catch {}
+              }}
+              className="text-[#595959] p-1 cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         )}
 
