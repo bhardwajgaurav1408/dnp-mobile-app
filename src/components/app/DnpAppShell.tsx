@@ -1,5 +1,6 @@
 "use client";
 
+import { DnpMark } from "./DnpMark";
 import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -667,11 +668,14 @@ export function DnpAppShell({
             <Search className="w-5 h-5" />
           </button>
 
+          <div className="flex items-center justify-center gap-2 min-w-0">
+          <DnpMark dark className="w-8 h-8 shrink-0" />
           <div className="leading-tight min-w-0 text-center whitespace-nowrap">
             <div className="text-[19px] font-extrabold tracking-tight">
               DNP<span className="text-[#E21B22]">.</span>
             </div>
             <div className="text-[12px] font-bold text-[#FF6B70] font-hindi">डेली न्यूज़ पॉइंटर्स</div>
+          </div>
           </div>
 
           <button
@@ -780,7 +784,8 @@ export function DnpAppShell({
                   {/* Masthead band */}
                   <div className="dnp-keep bg-gradient-to-br from-[#0B0F1A] via-[#1B1230] to-[#8F1118] text-white px-4 pt-4 pb-14 flex items-start justify-between gap-2 shrink-0">
                     <div>
-                      <div suppressHydrationWarning className="inline-block rounded-full bg-[#FFD600] text-[#0B0F1A] px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wider">
+                      <DnpMark dark className="inline-block w-6 h-6 mr-2 align-middle" />
+                      <div suppressHydrationWarning className="inline-block align-middle rounded-full bg-[#FFD600] text-[#0B0F1A] px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wider">
                         {istDateLabel}
                       </div>
                       <h2 className="mt-1.5 text-[25px] font-extrabold leading-tight tracking-tight">
