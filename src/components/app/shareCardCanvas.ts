@@ -52,25 +52,40 @@ export async function generateWhatsAppShareCard(
   ctx.fillStyle = "#E21B22";
   ctx.fillRect(0, 0, W, 20);
 
+  // Pointer Stack logo
+  ctx.save();
+  ctx.translate(66, 58);
+  ctx.scale(0.94, 0.94);
+  [
+    ["#FF6B00", "M2 8H41L50 16L41 24H2Z"],
+    ["#E11D74", "M2 30H57L66 38L57 46H2Z"],
+    ["#6D28D9", "M2 52H73L82 60L73 68H2Z"],
+    ["#00A6A6", "M2 74H89L98 82L89 90H2Z"],
+  ].forEach(([color, path]) => {
+    ctx.fillStyle = color;
+    ctx.fill(new Path2D(path));
+  });
+  ctx.restore();
+
   // Header Masthead Row
   ctx.fillStyle = "#E21B22";
   ctx.font = "800 24px 'Rethink Sans', system-ui, sans-serif";
-  ctx.fillText("THE 4-POINTER PROMISE", 68, 86);
+  ctx.fillText("THE 4-POINTER PROMISE", 180, 86);
 
   ctx.fillStyle = "#141414";
   ctx.font = "800 44px 'Rethink Sans', system-ui, sans-serif";
-  ctx.fillText("DAILY NEWS POINTERS.", 68, 140);
+  ctx.fillText("DAILY NEWS POINTERS.", 180, 140);
 
-  // Category Pill on Top Right
+  // Category Pill on Top Right (level with the small line, clear of the name)
   const catText = story.category.toUpperCase();
   ctx.font = "800 22px 'Rethink Sans', system-ui, sans-serif";
   const catW = ctx.measureText(catText).width + 44;
   ctx.fillStyle = "#FDECEC";
   ctx.beginPath();
-  ctx.roundRect(W - 68 - catW, 92, catW, 46, 23);
+  ctx.roundRect(W - 68 - catW, 52, catW, 46, 23);
   ctx.fill();
   ctx.fillStyle = "#E21B22";
-  ctx.fillText(catText, W - 68 - catW + 22, 123);
+  ctx.fillText(catText, W - 68 - catW + 22, 83);
 
   // Divider
   ctx.fillStyle = "#141414";
