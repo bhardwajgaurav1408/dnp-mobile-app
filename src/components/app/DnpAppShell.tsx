@@ -674,7 +674,7 @@ export function DnpAppShell({
             <div className="text-[19px] font-extrabold tracking-tight">
               DNP<span className="text-[#E21B22]">.</span>
             </div>
-            <div className="text-[12px] font-bold text-[#FF6B70] font-hindi">डेली न्यूज़ पॉइंटर्स</div>
+            <div className="text-[12px] font-bold text-[#FF6B70] font-hindi">डेली न्यूज़ पॉइंटर्स<span aria-hidden="true" className="inline-block w-[0.3em] h-[0.3em] rounded-full bg-[#E21B22] ml-[0.22em] align-middle" /></div>
           </div>
           </div>
 

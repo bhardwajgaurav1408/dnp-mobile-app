@@ -74,7 +74,10 @@ export async function generateWhatsAppShareCard(
 
   ctx.fillStyle = "#141414";
   ctx.font = "800 44px 'Rethink Sans', system-ui, sans-serif";
-  ctx.fillText("DAILY NEWS POINTERS.", 180, 140);
+  ctx.fillText("DAILY NEWS POINTERS", 180, 140);
+  const nameWidth = ctx.measureText("DAILY NEWS POINTERS").width;
+  ctx.fillStyle = "#E21B22";
+  ctx.fillText(".", 180 + nameWidth, 140);
 
   // Category Pill on Top Right (level with the small line, clear of the name)
   const catText = story.category.toUpperCase();
