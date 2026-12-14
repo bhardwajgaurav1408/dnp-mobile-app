@@ -21,12 +21,12 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://app.dailynewspointers.in"),
   title: "Daily News Pointers — 4-Pointer India News App",
   description:
-    "India & global news decoded into crisp, verified 45-second 4-Pointer briefs, daily quiz, audio digest, and YouTube explainers.",
+    "India & global news decoded into crisp 45-second 4-Pointer briefs, daily quiz, audio digest, and YouTube explainers.",
   manifest: "/manifest.webmanifest",
   openGraph: {
     title: "Daily News Pointers — 4-Pointer India News App",
     description:
-      "India & global news decoded into crisp, verified 45-second 4-Pointer briefs, daily quiz, audio digest, and YouTube explainers.",
+      "India & global news decoded into crisp 45-second 4-Pointer briefs, daily quiz, audio digest, and YouTube explainers.",
     url: "https://app.dailynewspointers.in",
     siteName: "Daily News Pointers",
     images: [
@@ -43,7 +43,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Daily News Pointers — 4-Pointer India News App",
     description:
-      "India & global news decoded into crisp, verified 45-second 4-Pointer briefs, daily quiz, audio digest, and YouTube explainers.",
+      "India & global news decoded into crisp 45-second 4-Pointer briefs, daily quiz, audio digest, and YouTube explainers.",
     images: ["/og-image.png"],
   },
   appleWebApp: {

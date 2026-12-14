@@ -594,7 +594,7 @@ export function DnpAppShell({
       try {
         await navigator.share({
           title: shareModal.story.headline,
-          text: `${shareModal.story.headline} — Read verified 45-second explainers at dailynewspointers.in`,
+          text: `${shareModal.story.headline} — Read 45-second explainers at dailynewspointers.in`,
           files: [file],
         });
         return;
@@ -1182,7 +1182,7 @@ export function DnpAppShell({
                   </div>
                   <h2 className="text-[calc(19px*var(--dnp-scale,1.18))] font-extrabold mt-0.5">4-Pointer News Quiz</h2>
                   <p className="text-[calc(12px*var(--dnp-scale,1.18))] text-[#94A3B8] mt-0.5">
-                    Test your recall from today&apos;s verified India &amp; global briefs
+                    Test your recall from today&apos;s India &amp; global briefs
                   </p>
                 </div>
                 <div className="text-center bg-[#1E293B] border border-[#FFD600]/40 rounded-xl px-3.5 py-2 shrink-0">

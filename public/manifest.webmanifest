@@ -1,7 +1,7 @@
 {
   "name": "Daily News Pointers — 4-Pointer India News",
   "short_name": "DNP News",
-  "description": "India & global news decoded into crisp, verified 45-second 4-Pointer briefs, daily quiz, audio digest, and YouTube explainers.",
+  "description": "India & global news decoded into crisp 45-second 4-Pointer briefs, daily quiz, audio digest, and YouTube explainers.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

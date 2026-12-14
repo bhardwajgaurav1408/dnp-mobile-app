@@ -178,7 +178,7 @@ export async function generateWhatsAppShareCard(
 
   ctx.fillStyle = "#FFD600";
   ctx.font = "700 26px 'Rethink Sans', system-ui, sans-serif";
-  ctx.fillText("45-Second Verified Explainers · Signal Over Noise", 68, H - 32);
+  ctx.fillText("45-Second Explainers · Signal Over Noise", 68, H - 32);
 
   const dataUrl = canvas.toDataURL("image/png");
   const blob = await new Promise<Blob>((resolve, reject) =>
