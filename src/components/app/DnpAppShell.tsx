@@ -278,16 +278,32 @@ export function DnpAppShell({
     const fit = () => {
       const nav = navRef.current?.offsetHeight ?? 64;
       setNavHeight(nav);
-      const base = parseFloat(getComputedStyle(deck).getPropertyValue("--dnp-scale")) || 1.08;
+      const base = parseFloat(getComputedStyle(deck).getPropertyValue("--card-text")) || 1;
       deck.querySelectorAll<HTMLElement>("[data-card]").forEach((card) => {
         const body = card.querySelector<HTMLElement>("[data-card-body]");
         if (!body) return;
-        const room = deck.clientHeight - 72; // bars are hidden while reading; 72 = smallest photo
-        let scale = base;
-        body.style.setProperty("--card-scale", String(scale));
-        while (body.offsetHeight > room && scale > 0.88) {
-          scale -= 0.02;
-          body.style.setProperty("--card-scale", scale.toFixed(2));
+        const roomFor = (tier: string) => deck.clientHeight - (tier === "hard" ? 44 : 56);
+        // Shrink the text from the reader's size down to 100% at most (never below 17px)
+        const shrink = (tier: string) => {
+          let size = base;
+          body.style.setProperty("--card-text", String(size));
+          while (body.offsetHeight > roomFor(tier) && size > 1) {
+            size = Math.max(1, size - 0.03);
+            body.style.setProperty("--card-text", size.toFixed(2));
+          }
+          return body.offsetHeight <= roomFor(tier);
+        };
+        // 1. Full text at the reader's size.
+        // 2. Hide the second decode point and shrink the text to fit.
+        // 3. Last resort: trim long paragraphs and drop the photo strip.
+        body.style.setProperty("--card-text", String(base));
+        card.dataset.tight = "false";
+        if (body.offsetHeight > roomFor("normal")) {
+          card.dataset.tight = "true";
+          if (!shrink("tight")) {
+            card.dataset.tight = "hard";
+            shrink("hard");
+          }
         }
       });
     };
@@ -890,7 +906,7 @@ export function DnpAppShell({
                     >
                       <div className="h-full flex flex-col overflow-y-auto no-scrollbar">
                         {/* Photo takes whatever height the text leaves free */}
-                        <div className="relative w-full flex-1 min-h-[72px] bg-[#111827] overflow-hidden">
+                        <div className="photo-box relative w-full flex-1 min-h-[56px] bg-[#111827] overflow-hidden">
                           {story.media?.url && (
                             <img
                               src={story.media.url}
@@ -916,40 +932,38 @@ export function DnpAppShell({
 
                         {/* Crisp 4-Pointer Body */}
                         <div data-card-body className="shrink-0 px-4 pt-3 pb-3 space-y-3">
-                          <div className="flex items-center justify-between text-[calc(11px*var(--card-scale,1.08))] text-[#595959] font-semibold">
+                          <div className="flex items-center justify-between text-[calc(12.5px*var(--card-text,1))] text-[#595959] font-semibold">
                             <span>{story.readTimeSec}s 4-Pointer Read</span>
                             <span suppressHydrationWarning>{timeAgo(story.publishedAt)}</span>
                           </div>
 
-                          <h1 className="text-[calc(19px*var(--card-scale,1.08))] leading-[1.34] font-extrabold text-[#141414]">
-                            {story.headline}
-                          </h1>
+                          <h1 className="text-[calc(23px*var(--card-text,1))] leading-[1.3] font-extrabold text-[#141414]">{story.headline}</h1>
 
                           {/* 01 / THE SIGNAL */}
                           <div className="border-l-[3px] border-[#E21B22] bg-[#F6F6F6] rounded-r-lg px-3 py-2">
-                            <div className="text-[calc(10.5px*var(--card-scale,1.08))] font-extrabold tracking-wider uppercase text-[#E21B22] mb-1">01 / The Signal</div>
-                            <p className="text-[calc(13.5px*var(--card-scale,1.08))] leading-[1.62] tracking-[0.01em] text-[#1F1F1F] font-semibold">{story.signal}</p>
+                            <div className="text-[calc(12px*var(--card-text,1))] font-extrabold tracking-wider uppercase text-[#E21B22] mb-1">01 / The Signal</div>
+                            <p className="clamp-4 text-[calc(17px*var(--card-text,1))] leading-[1.5] text-[#1F1F1F] font-semibold">{story.signal}</p>
                           </div>
 
                           {/* 02 / THE DECODE (top 2 points) */}
                           <div className="space-y-2">
-                            <div className="text-[calc(10.5px*var(--card-scale,1.08))] font-extrabold tracking-wider uppercase text-[#595959]">02 / The Decode</div>
+                            <div className="text-[calc(12px*var(--card-text,1))] font-extrabold tracking-wider uppercase text-[#595959]">02 / The Decode</div>
                             {story.decodePoints.slice(0, 2).map((pt, i) => (
-                              <div key={i} className="flex items-start gap-2.5 text-[calc(13.5px*var(--card-scale,1.08))] leading-[1.62] tracking-[0.01em] text-[#1F1F1F]">
+                              <div key={i} className={`flex items-start gap-2.5 text-[calc(17px*var(--card-text,1))] leading-[1.5] text-[#1F1F1F] ${i === 1 ? "decode-2" : ""}`}>
                                 <span className="font-extrabold text-[#E21B22] shrink-0">0{i + 1}</span>
-                                <span>{pt}</span>
+                                <span className="clamp-3">{pt}</span>
                               </div>
                             ))}
                           </div>
 
-                          {/* 03 / INDIA LENS & 04 / WHAT NEXT — full width for easy reading */}
+                          {/* 03 / INDIA LENS & 04 / WHAT NEXT */}
                           <div>
-                            <div className="text-[calc(10.5px*var(--card-scale,1.08))] font-extrabold tracking-wider uppercase text-[#E21B22] mb-1">03 / India Lens</div>
-                            <p className="text-[calc(13.5px*var(--card-scale,1.08))] leading-[1.62] tracking-[0.01em] text-[#1F1F1F]">{story.whyItMatters}</p>
+                            <div className="text-[calc(12px*var(--card-text,1))] font-extrabold tracking-wider uppercase text-[#E21B22] mb-1">03 / India Lens</div>
+                            <p className="clamp-3 text-[calc(17px*var(--card-text,1))] leading-[1.5] text-[#1F1F1F]">{story.whyItMatters}</p>
                           </div>
                           <div>
-                            <div className="text-[calc(10.5px*var(--card-scale,1.08))] font-extrabold tracking-wider uppercase text-[#E21B22] mb-1">04 / What Next</div>
-                            <p className="text-[calc(13.5px*var(--card-scale,1.08))] leading-[1.62] tracking-[0.01em] text-[#1F1F1F]">{story.whatNext}</p>
+                            <div className="text-[calc(12px*var(--card-text,1))] font-extrabold tracking-wider uppercase text-[#E21B22] mb-1">04 / What Next</div>
+                            <p className="clamp-3 text-[calc(17px*var(--card-text,1))] leading-[1.5] text-[#1F1F1F]">{story.whatNext}</p>
                           </div>
                         </div>
 

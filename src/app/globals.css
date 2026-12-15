@@ -70,3 +70,16 @@ body {
 [data-dnp-theme="dark"] .dnp-keep iframe {
   filter: none;
 }
+
+/* Story cards: the reader's Text Size setting, and trimming only when a story would not fit the screen */
+[data-dnp-font="sm"] { --card-text: 1; }
+[data-dnp-font="md"] { --card-text: 1.12; }
+[data-dnp-font="lg"] { --card-text: 1.25; }
+/* Tier 1 (tight): the second decode point is left out, every sentence stays whole.
+   Tier 2 (hard): long paragraphs stop at 3-4 lines and the photo shrinks to a 44px strip that keeps the category label clear. */
+[data-tight="true"] .decode-2, [data-tight="hard"] .decode-2 { display: none; }
+[data-tight="hard"] .clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+[data-tight="hard"] .clamp-4 { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+[data-tight="hard"] .photo-box { min-height: 44px !important; }
+[data-tight="hard"] [data-card-body] > * + * { margin-top: 8px !important; }
+[data-tight="hard"] [data-card-body] { padding-top: 8px !important; padding-bottom: 4px !important; }
