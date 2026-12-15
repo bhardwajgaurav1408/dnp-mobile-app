@@ -67,6 +67,8 @@ function timeAgo(iso: string): string {
   return `${Math.floor(h / 24)}d ago`;
 }
 
+import { READER_LANGUAGES, isReaderLang, type ReaderLang, type StoryText } from "@/lib/translation";
+
 const TOP_COUNT = 6;
 const DECK_SIZE = 60;
 const TOP_COLORS = ["#E21B22", "#2563EB", "#C2410C", "#15803D", "#7C3AED", "#0F766E"];
@@ -155,6 +157,7 @@ export function DnpAppShell({
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioIdx, setAudioIdx] = useState(0);
   const [audioRate, setAudioRate] = useState<1 | 1.25>(1);
+  const [lang, setLang] = useState<ReaderLang>("en");
   const audioIdxRef = useRef(0);
   const audioRateRef = useRef<1 | 1.25>(1);
 
@@ -261,6 +264,74 @@ export function DnpAppShell({
   const audioQueue = useMemo(() => allStories.slice(0, 5), [allStories]);
   const dailyQuiz = useMemo(() => buildDailyQuiz(allStories, istDateKey), [allStories, istDateKey]);
 
+  // Story translation (Settings → Reading Preferences → Language). Each story is translated once per language and cached on the phone.
+  const [translations, setTranslations] = useState<Record<string, StoryText>>({});
+  const translationPending = useRef(new Set<string>());
+  const translationFailed = useRef(new Set<string>());
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("dnp_translations") || "null");
+      if (saved && typeof saved === "object") setTranslations(saved as Record<string, StoryText>);
+    } catch {}
+  }, []);
+  useEffect(() => {
+    if (lang === "en") return;
+    // The story on screen, the next few, and the top headlines
+    const visible = [...topStories, ...swipeStories.slice(Math.max(0, swipeIndex - 1), swipeIndex + 3)];
+    const seen = new Set<string>();
+    const todo = visible.filter((s) => {
+      const key = `${lang}:${s.id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return !translations[key] && !translationPending.current.has(key) && !translationFailed.current.has(key);
+    });
+    todo.slice(0, 3).forEach((s) => {
+      const key = `${lang}:${s.id}`;
+      translationPending.current.add(key);
+      fetch("/api/translate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          lang,
+          id: s.id,
+          text: {
+            headline: s.headline,
+            signal: s.signal,
+            decodePoints: s.decodePoints,
+            whyItMatters: s.whyItMatters,
+            whatNext: s.whatNext,
+          },
+        }),
+      })
+        .then((res) => (res.ok ? (res.json() as Promise<StoryText>) : Promise.reject(new Error(String(res.status)))))
+        .then((data) => {
+          setTranslations((prev) => {
+            const kept = Object.fromEntries(Object.entries({ ...prev, [key]: data }).slice(-300));
+            try {
+              localStorage.setItem("dnp_translations", JSON.stringify(kept));
+            } catch {}
+            return kept;
+          });
+        })
+        .catch(() => {
+          translationFailed.current.add(key);
+        })
+        .finally(() => {
+          translationPending.current.delete(key);
+        });
+    });
+  }, [lang, swipeIndex, swipeStories, topStories, translations]);
+  const localize = (s: DecodedStory): DecodedStory => {
+    const t = lang === "en" ? undefined : translations[`${lang}:${s.id}`];
+    return t
+      ? { ...s, headline: t.headline, signal: t.signal, decodePoints: t.decodePoints, whyItMatters: t.whyItMatters, whatNext: t.whatNext }
+      : s;
+  };
+  const translationNote = (s: DecodedStory) => {
+    if (lang === "en" || translations[`${lang}:${s.id}`]) return "";
+    return translationFailed.current.has(`${lang}:${s.id}`) ? "English (translation unavailable)" : "Translating…";
+  };
+
   const feedStories = useMemo(() => {
     if (myBeats.length === 0) return allStories;
     return allStories.filter((s) => myBeats.includes(s.category));
@@ -312,7 +383,7 @@ export function DnpAppShell({
     ro.observe(deck);
     document.fonts?.ready.then(fit);
     return () => ro.disconnect();
-  }, [activeTab, fontScale, swipeStories]);
+  }, [activeTab, fontScale, swipeStories, translations]);
 
   // Show one story as a card on the Swipe tab (top headlines, search, news alerts)
   const openStory = (id: string) => {
@@ -448,6 +519,7 @@ export function DnpAppShell({
         if (savedPrefs.themeMode === "light" || savedPrefs.themeMode === "dark" || savedPrefs.themeMode === "system") {
           setThemeMode(savedPrefs.themeMode);
         }
+        if (isReaderLang(savedPrefs.lang)) setLang(savedPrefs.lang);
         if (savedPrefs.audioRate === 1 || savedPrefs.audioRate === 1.25) {
           setAudioRate(savedPrefs.audioRate);
           audioRateRef.current = savedPrefs.audioRate;
@@ -833,7 +905,8 @@ export function DnpAppShell({
                   </div>
 
                   <ol className="px-3 -mt-11 space-y-2 flex-1">
-                    {topStories.map((st, i) => {
+                    {topStories.map((raw, i) => {
+                  const st = localize(raw);
                       const color = TOP_COLORS[i % TOP_COLORS.length];
                       const photo = st.media?.url && (
                         <img
@@ -895,7 +968,8 @@ export function DnpAppShell({
                   </div>
                 </section>
 
-                {swipeStories.map((story, idx) => {
+                {swipeStories.map((rawStory, idx) => {
+                  const story = localize(rawStory);
                   const isSaved = savedIds.includes(story.id);
                   return (
                     <section
@@ -933,7 +1007,7 @@ export function DnpAppShell({
                         {/* Crisp 4-Pointer Body */}
                         <div data-card-body className="shrink-0 px-4 pt-3 pb-3 space-y-3">
                           <div className="flex items-center justify-between text-[calc(12.5px*var(--card-text,1))] text-[#595959] font-semibold">
-                            <span>{story.readTimeSec}s 4-Pointer Read</span>
+                            <span>{story.readTimeSec}s 4-Pointer Read{translationNote(rawStory) && <span className="ml-2 text-[#E21B22]">· {translationNote(rawStory)}</span>}</span>
                             <span suppressHydrationWarning>{timeAgo(story.publishedAt)}</span>
                           </div>
 
@@ -981,7 +1055,7 @@ export function DnpAppShell({
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => handleOpenShareCard(story)}
+                            onClick={() => handleOpenShareCard(rawStory)}
                             disabled={shareBusy}
                             className="inline-flex items-center gap-1.5 bg-[#16A34A] hover:bg-[#15803D] text-white text-[calc(11.5px*var(--dnp-scale,1.18))] font-extrabold px-3 py-1.5 rounded-full cursor-pointer shadow-sm"
                           >
@@ -1546,7 +1620,7 @@ export function DnpAppShell({
                           try {
                             localStorage.setItem(
                               "dnp_reading_prefs",
-                              JSON.stringify({ fontScale: opt.id, themeMode, audioRate })
+                              JSON.stringify({ fontScale: opt.id, themeMode, audioRate, lang })
                             );
                           } catch {}
                         }}
@@ -1581,7 +1655,7 @@ export function DnpAppShell({
                           try {
                             localStorage.setItem(
                               "dnp_reading_prefs",
-                              JSON.stringify({ fontScale, themeMode: opt.id, audioRate })
+                              JSON.stringify({ fontScale, themeMode: opt.id, audioRate, lang })
                             );
                           } catch {}
                         }}
@@ -1611,7 +1685,7 @@ export function DnpAppShell({
                           try {
                             localStorage.setItem(
                               "dnp_reading_prefs",
-                              JSON.stringify({ fontScale, themeMode, audioRate: rate })
+                              JSON.stringify({ fontScale, themeMode, audioRate: rate, lang })
                             );
                           } catch {}
                         }}
@@ -1626,6 +1700,32 @@ export function DnpAppShell({
                     ))}
                   </div>
                 </div>
+                {/* Reading Language */}
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="dnp-lang" className="text-[calc(12.5px*var(--dnp-scale,1.18))] font-bold text-[#141414]">Language</label>
+                  <select
+                    id="dnp-lang"
+                    value={lang}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      if (!isReaderLang(next)) return;
+                      setLang(next);
+                      try {
+                        localStorage.setItem("dnp_reading_prefs", JSON.stringify({ fontScale, themeMode, audioRate, lang: next }));
+                      } catch {}
+                    }}
+                    className="max-w-[60%] rounded-full bg-[#F4F5F7] px-3 py-1.5 text-[calc(11.5px*var(--dnp-scale,1.18))] font-extrabold text-[#141414] cursor-pointer"
+                  >
+                    {READER_LANGUAGES.map((l) => (
+                      <option key={l.code} value={l.code}>
+                        {l.code === "en" ? l.label : `${l.native} (${l.label})`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <p className="text-[calc(11px*var(--dnp-scale,1.18))] leading-snug text-[#6B6B6B]">
+                  Story text is translated in the app. Menus and headings stay in English.
+                </p>
               </div>
 
               {/* Bookmarked Stories */}
