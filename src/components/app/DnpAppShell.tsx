@@ -329,7 +329,7 @@ export function DnpAppShell({
   };
   const translationNote = (s: DecodedStory) => {
     if (lang === "en" || translations[`${lang}:${s.id}`]) return "";
-    return translationFailed.current.has(`${lang}:${s.id}`) ? "English (translation unavailable)" : "Translating…";
+    return translationFailed.current.has(`${lang}:${s.id}`) ? "Showing English" : "Translating…";
   };
 
   const feedStories = useMemo(() => {
@@ -766,14 +766,8 @@ export function DnpAppShell({
             <Search className="w-5 h-5" />
           </button>
 
-          <div className="flex items-center justify-center gap-2 min-w-0">
-          <DnpMark dark className="w-8 h-8 shrink-0" />
-          <div className="leading-tight min-w-0 text-center whitespace-nowrap">
-            <div className="text-[19px] font-extrabold tracking-tight">
-              DNP<span className="text-[#E21B22]">.</span>
-            </div>
-            <div className="text-[12px] font-bold text-[#FF6B70] font-hindi">डेली न्यूज़ पॉइंटर्स<span aria-hidden="true" className="inline-block w-[0.3em] h-[0.3em] rounded-full bg-[#E21B22] ml-[0.22em] align-middle" /></div>
-          </div>
+          <div className="flex items-center justify-center min-w-0 dnp-keep">
+            <img src="/brand/dnp-mark-wordmark-light.png" alt="DNP. Daily News Pointers" className="h-10 w-auto" />
           </div>
 
           <button
