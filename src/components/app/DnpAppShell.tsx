@@ -1059,6 +1059,7 @@ export function DnpAppShell({
                           <button
                             type="button"
                             onClick={() => toggleSave(story.id)}
+                            aria-pressed={isSaved}
                             className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[calc(11.5px*var(--dnp-scale,1.18))] font-bold cursor-pointer ${
                               isSaved
                                 ? "bg-[#141414] text-white"
@@ -1142,6 +1143,7 @@ export function DnpAppShell({
                         key={cat}
                         type="button"
                         onClick={() => toggleBeat(cat)}
+                        aria-pressed={myBeats.includes(cat)}
                         className={`px-2.5 py-1 rounded-full text-[calc(11.5px*var(--dnp-scale,1.18))] font-bold transition-colors cursor-pointer ${
                           active
                             ? "bg-[#E21B22] text-white"
@@ -1609,6 +1611,7 @@ export function DnpAppShell({
                       <button
                         key={opt.id}
                         type="button"
+                        aria-pressed={fontScale === opt.id}
                         onClick={() => {
                           setFontScale(opt.id);
                           try {
@@ -1644,6 +1647,7 @@ export function DnpAppShell({
                       <button
                         key={opt.id}
                         type="button"
+                        aria-pressed={themeMode === opt.id}
                         onClick={() => {
                           setThemeMode(opt.id);
                           try {
@@ -1673,6 +1677,7 @@ export function DnpAppShell({
                       <button
                         key={rate}
                         type="button"
+                        aria-pressed={audioRate === rate}
                         onClick={() => {
                           setAudioRate(rate);
                           audioRateRef.current = rate;
@@ -1786,6 +1791,7 @@ export function DnpAppShell({
                 <button
                   type="button"
                   onClick={cycleAudioRate}
+                  aria-label={`Playback speed ${audioRate}x, tap to change`}
                   className="text-[calc(10.5px*var(--dnp-scale,1.18))] font-extrabold px-2 py-1 rounded bg-[#1E293B] text-[#FFD600] cursor-pointer"
                 >
                   {audioRate}x
@@ -1865,6 +1871,7 @@ export function DnpAppShell({
                 <button
                   type="button"
                   onClick={() => setShareModal(null)}
+                  aria-label="Close share card"
                   className="p-1 text-[#595959] hover:text-[#141414] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -1948,6 +1955,7 @@ export function DnpAppShell({
                 <button
                   type="button"
                   onClick={() => setShowInstallModal(false)}
+                  aria-label="Close install guide"
                   className="p-1 text-[#595959] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
