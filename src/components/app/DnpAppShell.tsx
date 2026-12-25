@@ -482,7 +482,9 @@ export function DnpAppShell({
     try {
       bannerHidden = localStorage.getItem("dnp_install_banner_hidden") === "1";
     } catch {}
-    if (!isInstalledApp && !bannerHidden && window.innerWidth < 768) setShowInstallBanner(true);
+    // Opened from the website's "Get Free App" button on a phone: show the install prompt right away, even if dismissed before
+    const openedToInstall = new URLSearchParams(window.location.search).get("install") === "1";
+    if (!isInstalledApp && (openedToInstall || (!bannerHidden && window.innerWidth < 768))) setShowInstallBanner(true);
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
 
